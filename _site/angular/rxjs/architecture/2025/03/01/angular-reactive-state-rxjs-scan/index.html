@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+<meta content='text/html; charset=utf-8' http-equiv='Content-Type'>
+<meta http-equiv='X-UA-Compatible' content='IE=edge'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=1.0'>
+
+
+<meta name="description" content="How to manage state reactively in Angular using an operations stream + scan pattern (Redux-like) with RxJS." />
+<meta property="og:description" content="How to manage state reactively in Angular using an operations stream + scan pattern (Redux-like) with RxJS." />
+
+<meta name="author" content="Dev Notes" />
+
+
+<meta property="og:title" content="Reactive State in Angular with RxJS: the scan + operations pattern" />
+<meta property="twitter:title" content="Reactive State in Angular with RxJS: the scan + operations pattern" />
+
+
+
+    <!-- Begin Jekyll SEO tag v2.8.0 -->
+<meta name="generator" content="Jekyll v4.4.1" />
+<meta property="og:title" content="Reactive State in Angular with RxJS: the scan + operations pattern" />
+<meta property="og:locale" content="en" />
+<meta name="description" content="How to manage state reactively in Angular using an operations stream + scan pattern (Redux-like) with RxJS." />
+<meta property="og:description" content="How to manage state reactively in Angular using an operations stream + scan pattern (Redux-like) with RxJS." />
+<link rel="canonical" href="http://localhost:4000/angular/rxjs/architecture/2025/03/01/angular-reactive-state-rxjs-scan/" />
+<meta property="og:url" content="http://localhost:4000/angular/rxjs/architecture/2025/03/01/angular-reactive-state-rxjs-scan/" />
+<meta property="og:site_name" content="Dev Notes" />
+<meta property="og:type" content="article" />
+<meta property="article:published_time" content="2025-03-01T00:00:00+01:00" />
+<meta name="twitter:card" content="summary" />
+<meta property="twitter:title" content="Reactive State in Angular with RxJS: the scan + operations pattern" />
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","dateModified":"2025-03-01T00:00:00+01:00","datePublished":"2025-03-01T00:00:00+01:00","description":"How to manage state reactively in Angular using an operations stream + scan pattern (Redux-like) with RxJS.","headline":"Reactive State in Angular with RxJS: the scan + operations pattern","mainEntityOfPage":{"@type":"WebPage","@id":"http://localhost:4000/angular/rxjs/architecture/2025/03/01/angular-reactive-state-rxjs-scan/"},"url":"http://localhost:4000/angular/rxjs/architecture/2025/03/01/angular-reactive-state-rxjs-scan/"}</script>
+<!-- End Jekyll SEO tag -->
+
+    
+    <title>Reactive State in Angular with RxJS: the scan + operations pattern&#32;&#45;&#32;Exploring the technologies that shape our digital future, one line of code at a time. A personal blog on tech, trends, and creation.&#32;&#45;&#32;Dev Notes</title>
+    
+
+    <link rel="stylesheet" type="text/css" href="/style.css"/>
+    <link rel="apple-touch-icon" sizes="57x57" href="/assets/image/favicon-57x57.png">
+    <link rel="apple-touch-icon" sizes="60x60" href="/assets/image/favicon-60x60.png">
+    <link rel="apple-touch-icon" sizes="72x72" href="/assets/image/favicon-72x72.png">
+    <link rel="apple-touch-icon" sizes="76x76" href="/assets/image/favicon-76x76.png">
+    <link rel="apple-touch-icon" sizes="114x114" href="/assets/image/favicon-114x114.png">
+    <link rel="apple-touch-icon" sizes="120x120" href="/assets/image/favicon-120x120.png">
+    <link rel="apple-touch-icon" sizes="144x144" href="/assets/image/favicon-144x144.png">
+    <link rel="apple-touch-icon" sizes="152x152" href="/assets/image/favicon-152x152.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/image/favicon-180x180.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/assets/image/favicon-16x16.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/image/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="96x96" href="/assets/image/favicon-96x96.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/assets/image/favicon-192x192.png">
+    <link rel="shortcut icon" type="image/x-icon" href="/assets/image/favicon.ico">
+    <link rel="icon" type="image/x-icon" href="/assets/image/favicon.ico">
+    <meta name="msapplication-TileColor" content="#ffffff">
+    <meta name="msapplication-TileImage" content="/assets/image/favicon-144x144.png">
+    <meta name="msapplication-config" content="/assets/image/browserconfig.xml">
+    <meta name="theme-color" content="#ffffff">
+    <link rel="alternate" type="application/rss+xml" title="Dev Notes - Exploring the technologies that shape our digital future, one line of code at a time. A personal blog on tech, trends, and creation." href="/feed.xml"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fork-awesome@1.2.0/css/fork-awesome.min.css" integrity="sha256-XoaMnoYC5TH6/+ihMEnospgm0J1PM/nioxbOUdnM8HY=" crossorigin="anonymous" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="https://cdn.plyr.io/3.6.5/plyr.css" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/glightbox/dist/css/glightbox.min.css" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css" integrity="sha384-GvrOXuhMATgEsSwCs4smul74iXGOixntILdUW9XmUC6+HX0sLNAK3q71HotJqlAn" crossorigin="anonymous">
+    <link rel="stylesheet" type="text/css" href="https://unpkg.com/ress/dist/ress.min.css"/>
+  </head>
+
+  <body>
+    <div class="wrapper-masthead">
+      <div class="container">
+        <header class="masthead clearfix">
+          <a href="/" class="site-avatar"><img src="http://localhost:4000/assets/image/avatar.png" width="200" height="236" /></a>
+
+          <div class="site-info">
+            <h1 class="site-name"><a href="/">Dev Notes</a></h1>
+            <p class="site-description">Exploring the technologies that shape our digital future, one line of code at a time. A personal blog on tech, trends, and creation.</p>
+          </div>
+
+          <nav class="nav-menu">
+            
+  <a class="nav-menu-item" href="http://localhost:4000/">Blog</a>
+
+  <a class="nav-menu-item" href="http://localhost:4000/about">About</a>
+
+  <a class="nav-menu-item" href="http://localhost:4000/search">Search</a>
+
+
+          </nav>
+        </header>
+      </div>
+    </div>
+
+    <div id="main" role="main" class="container">
+      <article class="post">
+  <h1>Reactive State in Angular with RxJS: the scan + operations pattern</h1>
+
+  <div class="entry">
+    <p>Reactive state management in Angular does not always require a heavyweight library. A powerful minimalist approach is to model state as a <strong>reduced stream of operations</strong>: push pure transformation functions into a subject, and fold them into the current state with <code class="language-plaintext highlighter-rouge">scan</code>. This post explains the pattern using a message/thread example, shows pitfalls, and modern refinements.</p>
+
+<!--more-->
+
+<h2 id="core-idea">Core idea</h2>
+
+<ol>
+  <li>Represent state as a single immutable (or effectively immutable) value (e.g. <code class="language-plaintext highlighter-rouge">Message[]</code>).</li>
+  <li>Represent every change as an <em>operation function</em>: <code class="language-plaintext highlighter-rouge">(prev: State) =&gt; State</code>.</li>
+  <li>Emit those operations into an <code class="language-plaintext highlighter-rouge">updates</code> stream.</li>
+  <li>Accumulate them with <code class="language-plaintext highlighter-rouge">scan</code> to produce the evolving state stream (<code class="language-plaintext highlighter-rouge">messages</code>).</li>
+  <li>Derive read‑only slices or filtered views with pure operators / selectors.</li>
+</ol>
+
+<p>This mirrors the essence of Redux / Elm, but stays 100% RxJS.</p>
+
+<h2 id="original-classic-implementation">Original (classic) implementation</h2>
+
+<p>Simplified from the example you provided (legacy RxJS style):</p>
+
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="p">@</span><span class="nd">Injectable</span><span class="p">()</span>
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">MessagesService</span> <span class="p">{</span>
+  <span class="nx">newMessages</span> <span class="o">=</span> <span class="k">new</span> <span class="nx">Subject</span><span class="o">&lt;</span><span class="nx">Message</span><span class="o">&gt;</span><span class="p">();</span>            <span class="c1">// emits each new message once</span>
+  <span class="nx">updates</span> <span class="o">=</span> <span class="k">new</span> <span class="nx">Subject</span><span class="o">&lt;</span><span class="p">(</span><span class="nx">msgs</span><span class="p">:</span> <span class="nx">Message</span><span class="p">[])</span> <span class="o">=&gt;</span> <span class="nx">Message</span><span class="p">[]</span><span class="o">&gt;</span><span class="p">();</span>
+
+  <span class="c1">// action streams</span>
+  <span class="nx">create</span> <span class="o">=</span> <span class="k">new</span> <span class="nx">Subject</span><span class="o">&lt;</span><span class="nx">Message</span><span class="o">&gt;</span><span class="p">();</span>
+  <span class="nx">markThreadAsRead</span> <span class="o">=</span> <span class="k">new</span> <span class="nx">Subject</span><span class="o">&lt;</span><span class="nx">Thread</span><span class="o">&gt;</span><span class="p">();</span>
+
+  <span class="c1">// accumulated state</span>
+  <span class="nl">messages</span><span class="p">:</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="nx">Message</span><span class="p">[]</span><span class="o">&gt;</span> <span class="o">=</span> <span class="k">this</span><span class="p">.</span><span class="nx">updates</span><span class="p">.</span><span class="nf">pipe</span><span class="p">(</span>
+    <span class="nf">scan</span><span class="p">((</span><span class="nx">acc</span><span class="p">,</span> <span class="nx">op</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nf">op</span><span class="p">(</span><span class="nx">acc</span><span class="p">),</span> <span class="p">[]</span> <span class="kd">as </span><span class="nx">Message</span><span class="p">[]),</span>
+    <span class="nf">shareReplay</span><span class="p">({</span> <span class="na">bufferSize</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="na">refCount</span><span class="p">:</span> <span class="kc">true</span> <span class="p">})</span>
+  <span class="p">);</span>
+
+  <span class="nf">constructor</span><span class="p">()</span> <span class="p">{</span>
+    <span class="c1">// map each created message to an operation</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">create</span><span class="p">.</span><span class="nf">pipe</span><span class="p">(</span>
+      <span class="nf">map</span><span class="p">(</span><span class="nx">message</span> <span class="o">=&gt;</span> <span class="p">(</span><span class="nx">msgs</span><span class="p">:</span> <span class="nx">Message</span><span class="p">[])</span> <span class="o">=&gt;</span> <span class="p">[...</span><span class="nx">msgs</span><span class="p">,</span> <span class="nx">message</span><span class="p">])</span>
+    <span class="p">).</span><span class="nf">subscribe</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">updates</span><span class="p">);</span>
+
+    <span class="c1">// newMessages feeds create</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">newMessages</span><span class="p">.</span><span class="nf">subscribe</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">create</span><span class="p">);</span>
+
+    <span class="c1">// mark all messages in a thread as read</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">markThreadAsRead</span><span class="p">.</span><span class="nf">pipe</span><span class="p">(</span>
+      <span class="nf">map</span><span class="p">(</span><span class="nx">thread</span> <span class="o">=&gt;</span> <span class="p">(</span><span class="nx">msgs</span><span class="p">:</span> <span class="nx">Message</span><span class="p">[])</span> <span class="o">=&gt;</span> <span class="nx">msgs</span><span class="p">.</span><span class="nf">map</span><span class="p">(</span><span class="nx">m</span> <span class="o">=&gt;</span> <span class="p">(</span>
+        <span class="nx">m</span><span class="p">.</span><span class="nx">thread</span><span class="p">.</span><span class="nx">id</span> <span class="o">===</span> <span class="nx">thread</span><span class="p">.</span><span class="nx">id</span> <span class="p">?</span> <span class="p">{</span> <span class="p">...</span><span class="nx">m</span><span class="p">,</span> <span class="na">isRead</span><span class="p">:</span> <span class="kc">true</span> <span class="p">}</span> <span class="p">:</span> <span class="nx">m</span>
+      <span class="p">)))</span>
+    <span class="p">).</span><span class="nf">subscribe</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">updates</span><span class="p">);</span>
+  <span class="p">}</span>
+
+  <span class="nf">addMessage</span><span class="p">(</span><span class="nx">message</span><span class="p">:</span> <span class="nx">Message</span><span class="p">)</span> <span class="p">{</span> <span class="k">this</span><span class="p">.</span><span class="nx">newMessages</span><span class="p">.</span><span class="nf">next</span><span class="p">(</span><span class="nx">message</span><span class="p">);</span> <span class="p">}</span>
+
+  <span class="nf">messagesForThreadUser</span><span class="p">(</span><span class="nx">thread</span><span class="p">:</span> <span class="nx">Thread</span><span class="p">,</span> <span class="nx">user</span><span class="p">:</span> <span class="nx">User</span><span class="p">):</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="nx">Message</span><span class="o">&gt;</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="k">this</span><span class="p">.</span><span class="nx">newMessages</span><span class="p">.</span><span class="nf">pipe</span><span class="p">(</span>
+      <span class="nf">filter</span><span class="p">(</span><span class="nx">m</span> <span class="o">=&gt;</span> <span class="nx">m</span><span class="p">.</span><span class="nx">thread</span><span class="p">.</span><span class="nx">id</span> <span class="o">===</span> <span class="nx">thread</span><span class="p">.</span><span class="nx">id</span> <span class="o">&amp;&amp;</span> <span class="nx">m</span><span class="p">.</span><span class="nx">author</span><span class="p">.</span><span class="nx">id</span> <span class="o">!==</span> <span class="nx">user</span><span class="p">.</span><span class="nx">id</span><span class="p">)</span>
+    <span class="p">);</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+
+<p>Key aspects:</p>
+<ul>
+  <li><code class="language-plaintext highlighter-rouge">updates</code> is the single point where mutations are described.</li>
+  <li><code class="language-plaintext highlighter-rouge">scan</code> materializes the canonical state sequence.</li>
+  <li>Each action stream (<code class="language-plaintext highlighter-rouge">create</code>, <code class="language-plaintext highlighter-rouge">markThreadAsRead</code>) is converted into a pure <em>operation</em>.</li>
+</ul>
+
+<h2 id="why-not-push-partial-arrays-directly">Why not push partial arrays directly?</h2>
+
+<p>Pushing raw mutated arrays encourages scattered mutation logic. By centralizing changes as pure functions:</p>
+<ul>
+  <li>Ordering is explicit (FIFO in stream order).</li>
+  <li>Time travel / replay is trivial (re-run the operations).</li>
+  <li>Testing is easy: feed operations into <code class="language-plaintext highlighter-rouge">scan</code> manually.</li>
+</ul>
+
+<h2 id="designing-operations">Designing operations</h2>
+
+<p>Keep operations pure. Return new arrays / objects (<code class="language-plaintext highlighter-rouge">{ ...m }</code>). Avoid in‑place mutation unless you control all consumers and performance is critical.</p>
+
+<p>Bad (mutable):</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nf">map</span><span class="p">(</span><span class="nx">thread</span> <span class="o">=&gt;</span> <span class="p">(</span><span class="nx">msgs</span><span class="p">:</span> <span class="nx">Message</span><span class="p">[])</span> <span class="o">=&gt;</span> <span class="p">{</span>
+  <span class="nx">msgs</span><span class="p">.</span><span class="nf">forEach</span><span class="p">(</span><span class="nx">m</span> <span class="o">=&gt;</span> <span class="p">{</span> <span class="k">if </span><span class="p">(</span><span class="nx">m</span><span class="p">.</span><span class="nx">thread</span><span class="p">.</span><span class="nx">id</span> <span class="o">===</span> <span class="nx">thread</span><span class="p">.</span><span class="nx">id</span><span class="p">)</span> <span class="nx">m</span><span class="p">.</span><span class="nx">isRead</span> <span class="o">=</span> <span class="kc">true</span><span class="p">;</span> <span class="p">});</span>
+  <span class="k">return</span> <span class="nx">msgs</span><span class="p">;</span> <span class="c1">// mutated in place</span>
+<span class="p">});</span>
+</code></pre></div></div>
+<p>Better (immutable):</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nf">map</span><span class="p">(</span><span class="nx">thread</span> <span class="o">=&gt;</span> <span class="p">(</span><span class="nx">msgs</span><span class="p">:</span> <span class="nx">Message</span><span class="p">[])</span> <span class="o">=&gt;</span> <span class="nx">msgs</span><span class="p">.</span><span class="nf">map</span><span class="p">(</span><span class="nx">m</span> <span class="o">=&gt;</span>
+  <span class="nx">m</span><span class="p">.</span><span class="nx">thread</span><span class="p">.</span><span class="nx">id</span> <span class="o">===</span> <span class="nx">thread</span><span class="p">.</span><span class="nx">id</span> <span class="p">?</span> <span class="p">{</span> <span class="p">...</span><span class="nx">m</span><span class="p">,</span> <span class="na">isRead</span><span class="p">:</span> <span class="kc">true</span> <span class="p">}</span> <span class="p">:</span> <span class="nx">m</span>
+<span class="p">));</span>
+</code></pre></div></div>
+
+<h2 id="modern-refinements-angular-16--rxjs-7">Modern refinements (Angular 16+ / RxJS 7+)</h2>
+
+<ol>
+  <li>Use <code class="language-plaintext highlighter-rouge">signalFromObservable</code> (or <code class="language-plaintext highlighter-rouge">fromObservable</code>) + computed signals if you want push -&gt; template binding with minimal overhead.</li>
+  <li>Co-locate <strong>action creators</strong> for clarity.</li>
+  <li>Use <code class="language-plaintext highlighter-rouge">exhaustMap</code>, <code class="language-plaintext highlighter-rouge">switchMap</code>, etc. upstream when loading remote data before turning results into operations.</li>
+</ol>
+
+<h3 id="with-a-behaviorsubject-for-simpler-imperative-reads">With a BehaviorSubject for simpler imperative reads</h3>
+
+<p>If you occasionally need synchronous access (e.g. <code class="language-plaintext highlighter-rouge">getSnapshot()</code>), pair the stream with a <code class="language-plaintext highlighter-rouge">BehaviorSubject</code> sink:</p>
+
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">private</span> <span class="nx">_messages$</span> <span class="o">=</span> <span class="k">new</span> <span class="nx">BehaviorSubject</span><span class="o">&lt;</span><span class="nx">Message</span><span class="p">[]</span><span class="o">&gt;</span><span class="p">([]);</span>
+<span class="nx">messages$</span> <span class="o">=</span> <span class="k">this</span><span class="p">.</span><span class="nx">_messages$</span><span class="p">.</span><span class="nf">asObservable</span><span class="p">();</span>
+
+<span class="nf">constructor</span><span class="p">()</span> <span class="p">{</span>
+  <span class="k">this</span><span class="p">.</span><span class="nx">updates</span><span class="p">.</span><span class="nf">pipe</span><span class="p">(</span>
+    <span class="nf">scan</span><span class="p">((</span><span class="nx">acc</span><span class="p">,</span> <span class="nx">op</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nf">op</span><span class="p">(</span><span class="nx">acc</span><span class="p">),</span> <span class="p">[]</span> <span class="kd">as </span><span class="nx">Message</span><span class="p">[])</span>
+  <span class="p">).</span><span class="nf">subscribe</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">_messages$</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="nf">getSnapshot</span><span class="p">():</span> <span class="nx">Message</span><span class="p">[]</span> <span class="p">{</span> <span class="k">return</span> <span class="k">this</span><span class="p">.</span><span class="nx">_messages$</span><span class="p">.</span><span class="nx">value</span><span class="p">;</span> <span class="p">}</span>
+</code></pre></div></div>
+
+<h3 id="integrating-with-signals">Integrating with Signals</h3>
+
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">import</span> <span class="p">{</span> <span class="nx">fromObservable</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/core/rxjs-interop</span><span class="dl">'</span><span class="p">;</span>
+<span class="nx">messagesSignal</span> <span class="o">=</span> <span class="nf">fromObservable</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">messages$</span><span class="p">,</span> <span class="p">{</span> <span class="na">initialValue</span><span class="p">:</span> <span class="p">[]</span> <span class="p">});</span>
+
+<span class="nx">totalUnread</span> <span class="o">=</span> <span class="nf">computed</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="k">this</span><span class="p">.</span><span class="nf">messagesSignal</span><span class="p">().</span><span class="nf">filter</span><span class="p">(</span><span class="nx">m</span> <span class="o">=&gt;</span> <span class="o">!</span><span class="nx">m</span><span class="p">.</span><span class="nx">isRead</span><span class="p">).</span><span class="nx">length</span><span class="p">);</span>
+</code></pre></div></div>
+
+<p>Signals become a <em>view layer lens</em> over the RxJS state engine.</p>
+
+<h2 id="adding-new-actions">Adding new actions</h2>
+
+<p>Pattern for a new action (e.g. delete a message):</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">delete</span> <span class="o">=</span> <span class="k">new</span> <span class="nx">Subject</span><span class="o">&lt;</span><span class="kr">string</span><span class="o">&gt;</span><span class="p">();</span> <span class="c1">// message id</span>
+
+<span class="k">this</span><span class="p">.</span><span class="k">delete</span><span class="p">.</span><span class="nf">pipe</span><span class="p">(</span>
+  <span class="nf">map</span><span class="p">(</span><span class="nx">id</span> <span class="o">=&gt;</span> <span class="p">(</span><span class="nx">msgs</span><span class="p">:</span> <span class="nx">Message</span><span class="p">[])</span> <span class="o">=&gt;</span> <span class="nx">msgs</span><span class="p">.</span><span class="nf">filter</span><span class="p">(</span><span class="nx">m</span> <span class="o">=&gt;</span> <span class="nx">m</span><span class="p">.</span><span class="nx">id</span> <span class="o">!==</span> <span class="nx">id</span><span class="p">))</span>
+<span class="p">).</span><span class="nf">subscribe</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">updates</span><span class="p">);</span>
+</code></pre></div></div>
+<p>No changes elsewhere—scales linearly.</p>
+
+<h2 id="error-handling">Error handling</h2>
+
+<p>Actions that involve HTTP:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nx">loadThread</span> <span class="o">=</span> <span class="k">new</span> <span class="nx">Subject</span><span class="o">&lt;</span><span class="kr">string</span><span class="o">&gt;</span><span class="p">();</span>
+
+<span class="k">this</span><span class="p">.</span><span class="nx">loadThread</span><span class="p">.</span><span class="nf">pipe</span><span class="p">(</span>
+  <span class="nf">switchMap</span><span class="p">(</span><span class="nx">threadId</span> <span class="o">=&gt;</span> <span class="k">this</span><span class="p">.</span><span class="nx">api</span><span class="p">.</span><span class="nf">fetchThread</span><span class="p">(</span><span class="nx">threadId</span><span class="p">).</span><span class="nf">pipe</span><span class="p">(</span>
+    <span class="nf">map</span><span class="p">(</span><span class="nx">messages</span> <span class="o">=&gt;</span> <span class="p">(</span><span class="nx">state</span><span class="p">:</span> <span class="nx">Message</span><span class="p">[])</span> <span class="o">=&gt;</span> <span class="nf">mergeThread</span><span class="p">(</span><span class="nx">state</span><span class="p">,</span> <span class="nx">threadId</span><span class="p">,</span> <span class="nx">messages</span><span class="p">)),</span>
+    <span class="nf">catchError</span><span class="p">(</span><span class="nx">err</span> <span class="o">=&gt;</span> <span class="k">of</span><span class="p">((</span><span class="nx">state</span><span class="p">:</span> <span class="nx">Message</span><span class="p">[])</span> <span class="o">=&gt;</span> <span class="nx">state</span><span class="p">))</span> <span class="c1">// noop op on error</span>
+  <span class="p">))</span>
+<span class="p">).</span><span class="nf">subscribe</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">updates</span><span class="p">);</span>
+</code></pre></div></div>
+<p>Return a no‑op operation on error so the <code class="language-plaintext highlighter-rouge">scan</code> chain never breaks.</p>
+
+<h2 id="testing">Testing</h2>
+
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nf">it</span><span class="p">(</span><span class="dl">'</span><span class="s1">accumulates messages</span><span class="dl">'</span><span class="p">,</span> <span class="p">()</span> <span class="o">=&gt;</span> <span class="p">{</span>
+  <span class="kd">const</span> <span class="nx">ops</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">(</span><span class="na">s</span><span class="p">:</span> <span class="nx">Message</span><span class="p">[])</span> <span class="o">=&gt;</span> <span class="p">[...</span><span class="nx">s</span><span class="p">,</span> <span class="p">{</span> <span class="na">id</span><span class="p">:</span> <span class="dl">'</span><span class="s1">1</span><span class="dl">'</span><span class="p">,</span> <span class="na">text</span><span class="p">:</span> <span class="dl">'</span><span class="s1">A</span><span class="dl">'</span> <span class="p">}</span> <span class="kd">as </span><span class="nx">Message</span><span class="p">],</span>
+    <span class="p">(</span><span class="na">s</span><span class="p">:</span> <span class="nx">Message</span><span class="p">[])</span> <span class="o">=&gt;</span> <span class="p">[...</span><span class="nx">s</span><span class="p">,</span> <span class="p">{</span> <span class="na">id</span><span class="p">:</span> <span class="dl">'</span><span class="s1">2</span><span class="dl">'</span><span class="p">,</span> <span class="na">text</span><span class="p">:</span> <span class="dl">'</span><span class="s1">B</span><span class="dl">'</span> <span class="p">}</span> <span class="kd">as </span><span class="nx">Message</span><span class="p">]</span>
+  <span class="p">];</span>
+
+  <span class="kd">const</span> <span class="nx">result</span> <span class="o">=</span> <span class="nx">ops</span><span class="p">.</span><span class="nf">reduce</span><span class="p">((</span><span class="nx">acc</span><span class="p">,</span> <span class="nx">op</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nf">op</span><span class="p">(</span><span class="nx">acc</span><span class="p">),</span> <span class="p">[]</span> <span class="kd">as </span><span class="nx">Message</span><span class="p">[]);</span>
+  <span class="nf">expect</span><span class="p">(</span><span class="nx">result</span><span class="p">.</span><span class="nf">map</span><span class="p">(</span><span class="nx">m</span> <span class="o">=&gt;</span> <span class="nx">m</span><span class="p">.</span><span class="nx">id</span><span class="p">)).</span><span class="nf">toEqual</span><span class="p">([</span><span class="dl">'</span><span class="s1">1</span><span class="dl">'</span><span class="p">,</span><span class="dl">'</span><span class="s1">2</span><span class="dl">'</span><span class="p">]);</span>
+<span class="p">});</span>
+</code></pre></div></div>
+<p>Pure operations = trivial unit tests.</p>
+
+<h2 id="comparison-with-state-libraries">Comparison with state libraries</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Aspect</th>
+      <th>scan + ops</th>
+      <th>NgRx</th>
+      <th>Signals only</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Boilerplate</td>
+      <td>Low</td>
+      <td>Medium/High</td>
+      <td>Low</td>
+    </tr>
+    <tr>
+      <td>Tooling (DevTools)</td>
+      <td>Manual</td>
+      <td>Rich</td>
+      <td>Emerging</td>
+    </tr>
+    <tr>
+      <td>Time travel</td>
+      <td>Manual replay</td>
+      <td>Built-in</td>
+      <td>Manual</td>
+    </tr>
+    <tr>
+      <td>Ecosystem</td>
+      <td>Generic RxJS</td>
+      <td>Large</td>
+      <td>Growing</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Use this pattern when:</p>
+<ul>
+  <li>You want minimal dependencies.</li>
+  <li>State shape is modest / medium complexity.</li>
+  <li>You value explicit transformation history.</li>
+</ul>
+
+<p>Consider NgRx / NGXS / Akita when:</p>
+<ul>
+  <li>You need structured devtools, entity adapters, effects layers.</li>
+  <li>Team familiarity is high and consistency matters across large codebases.</li>
+</ul>
+
+<h2 id="common-pitfalls">Common pitfalls</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Pitfall</th>
+      <th>Fix</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Mutating existing objects</td>
+      <td>Return new copies (<code class="language-plaintext highlighter-rouge">{ ...obj }</code>).</td>
+    </tr>
+    <tr>
+      <td>Multiple unrelated update subjects</td>
+      <td>Single <code class="language-plaintext highlighter-rouge">updates</code> funnel; derive specializations via operators.</td>
+    </tr>
+    <tr>
+      <td>Leaking subscriptions</td>
+      <td>Centralize <code class="language-plaintext highlighter-rouge">.subscribe</code> in the service; expose cold observables outward.</td>
+    </tr>
+    <tr>
+      <td>Overusing subjects for reads</td>
+      <td>Expose <code class="language-plaintext highlighter-rouge">Observable</code> only; keep <code class="language-plaintext highlighter-rouge">Subject</code> private.</td>
+    </tr>
+    <tr>
+      <td>Mixing concerns (business logic in components)</td>
+      <td>Push logic into operation creators in services.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="migration-checklist">Migration checklist</h2>
+
+<ol>
+  <li>Identify current imperative mutations.</li>
+  <li>Wrap each mutation as <code class="language-plaintext highlighter-rouge">(state) =&gt; newState</code>.</li>
+  <li>Introduce a single <code class="language-plaintext highlighter-rouge">updates</code> subject.</li>
+  <li>Replace direct writes with <code class="language-plaintext highlighter-rouge">updates.next(op)</code>.</li>
+  <li>Add <code class="language-plaintext highlighter-rouge">scan + shareReplay</code> to derive canonical state.</li>
+  <li>Add selectors (pure operators / signals) for UI.</li>
+  <li>Remove obsolete local caches.</li>
+</ol>
+
+<h2 id="summary">Summary</h2>
+
+<p>The operations + <code class="language-plaintext highlighter-rouge">scan</code> pattern gives you:</p>
+<ul>
+  <li>Deterministic, replayable state evolution.</li>
+  <li>Isolation of side effects before pure accumulation.</li>
+  <li>Simple extension via new action streams.</li>
+  <li>Easy interop with Signals or any other layer.</li>
+</ul>
+
+<p>Start small: wrap one stateful service this way, extract pure operations, then layer derivations. You gain discipline and observability without committing to a full framework.</p>
+
+    <hr>
+  </div>
+
+  <div class="date">
+    <i class="fa fa-calendar fa-fw" aria-hidden="true"></i>&nbsp;Date:<span style="color: #333333; font-weight: normal;">&nbsp;March  1, 2025</span>
+  </div>
+
+  <div class="post-categories">
+    <i class="fa fa-tags fa-fw" aria-hidden="true"></i>&nbsp;Tags:&nbsp;
+      
+      
+      <a class="categories-button"<a href="/categories/#angular">angular</a>
+      
+      
+      <a class="categories-button"<a href="/categories/#rxjs">rxjs</a>
+      
+      
+      <a class="categories-button"<a href="/categories/#architecture">architecture</a>
+      
+      
+  </div>
+
+  <div class="related-posts">
+    <div class="related-posts">
+  <i class="fa fa-list-alt fa-fw" aria-hidden="true"></i>&nbsp;<span class="related-posts-heading">Related Posts:</span><br>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
+  
+
+  
+  
+
+  
+
+  
+
+  
+  
+
+  
+  
+
+  
+  
+
+  
+
+  
+
+  
+  
+
+  
+  
+    
+  
+  
+
+  
+  
+
+  
+
+  
+
+  
+  
+
+
+
+
+  
+    <div class="related-posts-post">
+  <a href="/angular/architecture/2025/07/26/angular-smart-dumb-components/">
+    Angular: Smart vs Dumb Components – designing for reusability
+  </a>
+</div>
+
+
+    
+  
+
+  
+    <div class="related-posts-post">
+  <a href="/angular/signals/2025/07/24/angular-signals-fromobservable-toobservable/">
+    Angular Signals: using fromObservable and toObservable – best practices
+  </a>
+</div>
+
+
+    
+  
+
+  
+
+  
+    <div class="related-posts-post">
+  <a href="/javascript/rxjs/architecture/2025/02/12/angular-custom-observable-implementation/">
+    How to implement your own Observable (mini Rx) in TypeScript
+  </a>
+</div>
+
+
+    
+  
+
+
+
+
+
+
+
+
+
+
+</div>
+
+  </div>
+
+  <div class="post-nav">
+    <div class="post-nav">
+  <p>
+    
+    <span class="post-nav-label">Previous:</span><br>
+    <a href="/javascript/rxjs/architecture/2025/02/12/angular-custom-observable-implementation/">&#9194;&nbsp;How to implement your own Observable (mini Rx) in TypeScript</a>
+    
+  </p>
+  <p>
+    
+    <span class="post-nav-label">Next:</span><br>
+    <a href="/angular/signals/2025/07/24/angular-signals-fromobservable-toobservable/">Angular Signals: using fromObservable and toObservable – best practices&nbsp;&#9193;</a>
+    
+  </p>
+</div>
+
+  </div>
+
+</article>
+
+    </div>
+
+    <div class="wrapper-footer">
+      <div class="container">
+        <footer class="footer"><div class="social-icons"><a class="social-icon" href="https://github.com/cwianek"><i class="fa fa-github-square fa-2x" title="GitHub"></i></a></div><div class="copyright">
+            
+            <p>&copy; 2025 Dev Notes. Powered by <a href="https://jekyllrb.com" rel="nofollow">Jekyll</a> &amp; <a href="https://github.com/forever-jekyll/forever-jekyll" rel="nofollow">Forever Jekyll</a>.</p>
+            
+          </div>
+        </footer>
+      </div>
+    </div>
+
+    <script defer src="https://cdn.plyr.io/3.7.8/plyr.js"></script>
+    <script>
+      const player = new Plyr("#player", { noCookie: true, rel: 0, showinfo: 0, iv_load_policy: 3, modestbranding: 1, playsinline: 1 , enablejsapi: 1, autoplay: 0, focused: true, global: false });
+      window.player = player;
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/gh/mcstudios/glightbox/dist/js/glightbox.min.js"></script>
+    <script type="text/javascript">
+      const lightbox = GLightbox({
+          touchNavigation: true,
+          loop: true,
+          autoplayVideos: true
+      });
+    </script>
+
+    <script defer src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <script>mermaid.initialize({startOnLoad:true});</script>
+
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js" integrity="sha384-cpW21h6RZv/phavutF+AuVYrr+dA8xD9zs6FwLpaCct6O9ctzYFfFr4dgmgccOTx" crossorigin="anonymous"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" integrity="sha384-+VBxd3r6XgURycqtZ117nYw44OOcIax56Z4dCRWbxyPt0Koah1uHoK0o4+/RRE05" crossorigin="anonymous"
+            onload="renderMathInElement(document.body,{
+                    delimiters: [
+                    { left: '$$',  right: '$$',  display: true  },
+                    { left: '$',   right: '$',   display: false },
+                    { left: '\\[', right: '\\]', display: true  },
+                    { left: '\\(', right: '\\)', display: false }
+                    ]});">
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/darkmode-js@1.5.7/lib/darkmode-js.min.js"></script>
+    <script>
+      function addDarkmodeWidget() {
+        new Darkmode().showWidget();
+        window.addEventListener('load', addDarkmodeWidget);
+      }
+      const options = {
+        label: '🌓',
+      }
+      const darkmode = new Darkmode(options);
+            darkmode.showWidget();
+    </script>
+
+  </body>
+</html>

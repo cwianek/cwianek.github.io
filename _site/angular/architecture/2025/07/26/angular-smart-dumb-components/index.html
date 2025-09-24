@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+<meta content='text/html; charset=utf-8' http-equiv='Content-Type'>
+<meta http-equiv='X-UA-Compatible' content='IE=edge'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=1.0'>
+
+
+<meta name="description" content="Difference between smart (container) and dumb (presentational) components in Angular plus practical guidelines for designing highly reusable presentational components." />
+<meta property="og:description" content="Difference between smart (container) and dumb (presentational) components in Angular plus practical guidelines for designing highly reusable presentational components." />
+
+<meta name="author" content="Dev Notes" />
+
+
+<meta property="og:title" content="Angular: Smart vs Dumb Components – designing for reusability" />
+<meta property="twitter:title" content="Angular: Smart vs Dumb Components – designing for reusability" />
+
+
+
+    <!-- Begin Jekyll SEO tag v2.8.0 -->
+<meta name="generator" content="Jekyll v4.4.1" />
+<meta property="og:title" content="Angular: Smart vs Dumb Components – designing for reusability" />
+<meta property="og:locale" content="en" />
+<meta name="description" content="Difference between smart (container) and dumb (presentational) components in Angular plus practical guidelines for designing highly reusable presentational components." />
+<meta property="og:description" content="Difference between smart (container) and dumb (presentational) components in Angular plus practical guidelines for designing highly reusable presentational components." />
+<link rel="canonical" href="http://localhost:4000/angular/architecture/2025/07/26/angular-smart-dumb-components/" />
+<meta property="og:url" content="http://localhost:4000/angular/architecture/2025/07/26/angular-smart-dumb-components/" />
+<meta property="og:site_name" content="Dev Notes" />
+<meta property="og:type" content="article" />
+<meta property="article:published_time" content="2025-07-26T00:00:00+02:00" />
+<meta name="twitter:card" content="summary" />
+<meta property="twitter:title" content="Angular: Smart vs Dumb Components – designing for reusability" />
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","dateModified":"2025-07-26T00:00:00+02:00","datePublished":"2025-07-26T00:00:00+02:00","description":"Difference between smart (container) and dumb (presentational) components in Angular plus practical guidelines for designing highly reusable presentational components.","headline":"Angular: Smart vs Dumb Components – designing for reusability","mainEntityOfPage":{"@type":"WebPage","@id":"http://localhost:4000/angular/architecture/2025/07/26/angular-smart-dumb-components/"},"url":"http://localhost:4000/angular/architecture/2025/07/26/angular-smart-dumb-components/"}</script>
+<!-- End Jekyll SEO tag -->
+
+    
+    <title>Angular: Smart vs Dumb Components – designing for reusability&#32;&#45;&#32;Exploring the technologies that shape our digital future, one line of code at a time. A personal blog on tech, trends, and creation.&#32;&#45;&#32;Dev Notes</title>
+    
+
+    <link rel="stylesheet" type="text/css" href="/style.css"/>
+    <link rel="apple-touch-icon" sizes="57x57" href="/assets/image/favicon-57x57.png">
+    <link rel="apple-touch-icon" sizes="60x60" href="/assets/image/favicon-60x60.png">
+    <link rel="apple-touch-icon" sizes="72x72" href="/assets/image/favicon-72x72.png">
+    <link rel="apple-touch-icon" sizes="76x76" href="/assets/image/favicon-76x76.png">
+    <link rel="apple-touch-icon" sizes="114x114" href="/assets/image/favicon-114x114.png">
+    <link rel="apple-touch-icon" sizes="120x120" href="/assets/image/favicon-120x120.png">
+    <link rel="apple-touch-icon" sizes="144x144" href="/assets/image/favicon-144x144.png">
+    <link rel="apple-touch-icon" sizes="152x152" href="/assets/image/favicon-152x152.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/image/favicon-180x180.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/assets/image/favicon-16x16.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/image/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="96x96" href="/assets/image/favicon-96x96.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/assets/image/favicon-192x192.png">
+    <link rel="shortcut icon" type="image/x-icon" href="/assets/image/favicon.ico">
+    <link rel="icon" type="image/x-icon" href="/assets/image/favicon.ico">
+    <meta name="msapplication-TileColor" content="#ffffff">
+    <meta name="msapplication-TileImage" content="/assets/image/favicon-144x144.png">
+    <meta name="msapplication-config" content="/assets/image/browserconfig.xml">
+    <meta name="theme-color" content="#ffffff">
+    <link rel="alternate" type="application/rss+xml" title="Dev Notes - Exploring the technologies that shape our digital future, one line of code at a time. A personal blog on tech, trends, and creation." href="/feed.xml"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fork-awesome@1.2.0/css/fork-awesome.min.css" integrity="sha256-XoaMnoYC5TH6/+ihMEnospgm0J1PM/nioxbOUdnM8HY=" crossorigin="anonymous" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="https://cdn.plyr.io/3.6.5/plyr.css" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/glightbox/dist/css/glightbox.min.css" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css" integrity="sha384-GvrOXuhMATgEsSwCs4smul74iXGOixntILdUW9XmUC6+HX0sLNAK3q71HotJqlAn" crossorigin="anonymous">
+    <link rel="stylesheet" type="text/css" href="https://unpkg.com/ress/dist/ress.min.css"/>
+  </head>
+
+  <body>
+    <div class="wrapper-masthead">
+      <div class="container">
+        <header class="masthead clearfix">
+          <a href="/" class="site-avatar"><img src="http://localhost:4000/assets/image/avatar.png" width="200" height="236" /></a>
+
+          <div class="site-info">
+            <h1 class="site-name"><a href="/">Dev Notes</a></h1>
+            <p class="site-description">Exploring the technologies that shape our digital future, one line of code at a time. A personal blog on tech, trends, and creation.</p>
+          </div>
+
+          <nav class="nav-menu">
+            
+  <a class="nav-menu-item" href="http://localhost:4000/">Blog</a>
+
+  <a class="nav-menu-item" href="http://localhost:4000/about">About</a>
+
+  <a class="nav-menu-item" href="http://localhost:4000/search">Search</a>
+
+
+          </nav>
+        </header>
+      </div>
+    </div>
+
+    <div id="main" role="main" class="container">
+      <article class="post">
+  <h1>Angular: Smart vs Dumb Components – designing for reusability</h1>
+
+  <div class="entry">
+    <p>Separating components into <strong>smart (container)</strong> and <strong>dumb (presentational)</strong> is a simple pattern that yields big wins: higher reusability, easier tests, clearer data flow, and simpler migration to other reactive APIs (e.g. Signals).</p>
+
+<!--more-->
+
+<h2 id="definitions">Definitions</h2>
+
+<ul>
+  <li><strong>Smart (Container) Component</strong>: Orchestrates data: fetches from services, combines streams, aggregates, maps, reacts to router changes or global state. It does not care about detailed UI markup—just passes data down and handles outgoing events.</li>
+  <li><strong>Dumb (Presentational) Component</strong>: Receives data only via <code class="language-plaintext highlighter-rouge">@Input()</code>, emits events via <code class="language-plaintext highlighter-rouge">@Output()</code>. No service / router / store calls. Zero domain logic—only UI + minor visual transformation. Easy to relocate or share across projects.</li>
+</ul>
+
+<h2 id="why-bother">Why bother?</h2>
+
+<ul>
+  <li>Reusability: The same presentational component can appear in a dashboard, modal, or lazy module.</li>
+  <li>Testing: A dumb component is tested like a pure UI function: inputs -&gt; DOM.</li>
+  <li>Lower cognitive load: Domain logic doesn’t mix with markup.</li>
+  <li>Easier refactoring: Changing how data is sourced (Signals, NGRX, TanStack Query) stays in the smart layer.</li>
+  <li>Granular updates: In Angular 16+ signals + small presentational components = precise reactivity.</li>
+</ul>
+
+<h2 id="quick-mental-comparison-table">Quick mental comparison table</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Aspect</th>
+      <th>Smart</th>
+      <th>Dumb</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Data source</td>
+      <td>Services / store / router</td>
+      <td><code class="language-plaintext highlighter-rouge">@Input()</code></td>
+    </tr>
+    <tr>
+      <td>Emits events?</td>
+      <td>Handles &amp; delegates</td>
+      <td><code class="language-plaintext highlighter-rouge">@Output()</code></td>
+    </tr>
+    <tr>
+      <td>Testing style</td>
+      <td>Mock dependencies</td>
+      <td>Simple DOM assertions</td>
+    </tr>
+    <tr>
+      <td>Reusability</td>
+      <td>Low/Medium</td>
+      <td>High</td>
+    </tr>
+    <tr>
+      <td>Dependencies</td>
+      <td>Many</td>
+      <td>Minimal</td>
+    </tr>
+    <tr>
+      <td>Role</td>
+      <td>Orchestration</td>
+      <td>Presentation</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="design-rules">Design rules</h2>
+
+<ol>
+  <li>Component starts “bloating”? Extract part of the UI into a dumb component.</li>
+  <li>No services in dumb components (exception: trivial pure helper is better as a pipe or pure function anyway).</li>
+  <li>Data flows down (Input), events bubble up (Output). Avoid two‑way <code class="language-plaintext highlighter-rouge">[(ngModel)]</code> if it obscures direction.</li>
+  <li>Data aggregation (joining sources) belongs in smart components.</li>
+  <li>Do not mutate inputs inside dumb components—clone if you must transform.</li>
+  <li>Dumb components may keep tiny local UI state (e.g. expanded panel) if it is not domain state.</li>
+</ol>
+
+<h2 id="directory-structure-example">Directory structure (example)</h2>
+
+<div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>src/app/
+  features/
+    users/
+      containers/
+        users-page/
+          users-page.component.ts  (smart)
+      components/
+        users-table/
+          users-table.component.ts (dumb)
+        user-card/
+          user-card.component.ts   (dumb)
+  shared/
+    components/ (generic dumb)
+    ui/ (primitives: button, card, modal)
+</code></pre></div></div>
+
+<h2 id="example-with-signals-angular-16">Example with Signals (Angular 16+)</h2>
+
+<h3 id="smart-container">Smart (container)</h3>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">import</span> <span class="p">{</span> <span class="nx">Component</span><span class="p">,</span> <span class="nx">computed</span><span class="p">,</span> <span class="nx">inject</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/core</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">UsersService</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">../../data/users.service</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">fromObservable</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/core/rxjs-interop</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">map</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">rxjs/operators</span><span class="dl">'</span><span class="p">;</span>
+
+<span class="p">@</span><span class="nd">Component</span><span class="p">({</span>
+  <span class="na">selector</span><span class="p">:</span> <span class="dl">'</span><span class="s1">app-users-page</span><span class="dl">'</span><span class="p">,</span>
+  <span class="na">template</span><span class="p">:</span> <span class="s2">`
+    &lt;app-users-table
+      [users]="activeSortedUsers()"
+      [loading]="loading()"
+      (refresh)="reload()"
+      (selectUser)="onSelect($event)" /&gt;
+
+    &lt;app-user-card
+      *ngIf="selectedUser()"
+      [user]="selectedUser()"
+      (close)="clearSelection()"/&gt;
+  `</span>
+<span class="p">})</span>
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">UsersPageComponent</span> <span class="p">{</span>
+  <span class="k">private</span> <span class="nx">svc</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">UsersService</span><span class="p">);</span>
+
+  <span class="k">private</span> <span class="nx">reloadTrigger</span> <span class="o">=</span> <span class="nf">fromObservable</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">svc</span><span class="p">.</span><span class="nx">reload$</span><span class="p">,</span> <span class="p">{</span> <span class="na">initialValue</span><span class="p">:</span> <span class="mi">0</span> <span class="p">});</span>
+
+  <span class="c1">// Stream -&gt; Signal (raw data)</span>
+  <span class="k">private</span> <span class="nx">usersRaw</span> <span class="o">=</span> <span class="nf">fromObservable</span><span class="p">(</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">svc</span><span class="p">.</span><span class="nf">getUsersStream</span><span class="p">(),</span>
+    <span class="p">{</span> <span class="na">initialValue</span><span class="p">:</span> <span class="p">[]</span> <span class="p">}</span>
+  <span class="p">);</span>
+
+  <span class="nx">loading</span> <span class="o">=</span> <span class="nf">computed</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="k">this</span><span class="p">.</span><span class="nx">svc</span><span class="p">.</span><span class="nf">loading</span><span class="p">());</span> <span class="c1">// e.g. a signal exposed by the service</span>
+
+  <span class="nx">activeSortedUsers</span> <span class="o">=</span> <span class="nf">computed</span><span class="p">(()</span> <span class="o">=&gt;</span>
+    <span class="p">[...</span><span class="k">this</span><span class="p">.</span><span class="nf">usersRaw</span><span class="p">().</span><span class="nf">filter</span><span class="p">(</span><span class="nx">u</span> <span class="o">=&gt;</span> <span class="nx">u</span><span class="p">.</span><span class="nx">active</span><span class="p">)].</span><span class="nf">sort</span><span class="p">((</span><span class="nx">a</span><span class="p">,</span><span class="nx">b</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">a</span><span class="p">.</span><span class="nx">name</span><span class="p">.</span><span class="nf">localeCompare</span><span class="p">(</span><span class="nx">b</span><span class="p">.</span><span class="nx">name</span><span class="p">))</span>
+  <span class="p">);</span>
+
+  <span class="nx">selectedUser</span> <span class="o">=</span> <span class="nf">computed</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="k">this</span><span class="p">.</span><span class="nx">svc</span><span class="p">.</span><span class="nf">selectedUser</span><span class="p">());</span>
+
+  <span class="nf">reload</span><span class="p">()</span> <span class="p">{</span> <span class="k">this</span><span class="p">.</span><span class="nx">svc</span><span class="p">.</span><span class="nf">triggerReload</span><span class="p">();</span> <span class="p">}</span>
+  <span class="nf">onSelect</span><span class="p">(</span><span class="nx">userId</span><span class="p">:</span> <span class="kr">string</span><span class="p">)</span> <span class="p">{</span> <span class="k">this</span><span class="p">.</span><span class="nx">svc</span><span class="p">.</span><span class="nf">setSelected</span><span class="p">(</span><span class="nx">userId</span><span class="p">);</span> <span class="p">}</span>
+  <span class="nf">clearSelection</span><span class="p">()</span> <span class="p">{</span> <span class="k">this</span><span class="p">.</span><span class="nx">svc</span><span class="p">.</span><span class="nf">clearSelected</span><span class="p">();</span> <span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+
+<h3 id="dumb-presentational--table">Dumb (presentational) – table</h3>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">import</span> <span class="p">{</span> <span class="nx">Component</span><span class="p">,</span> <span class="nx">EventEmitter</span><span class="p">,</span> <span class="nx">Input</span><span class="p">,</span> <span class="nx">Output</span><span class="p">,</span> <span class="nx">ChangeDetectionStrategy</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/core</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">User</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">../../data/user.model</span><span class="dl">'</span><span class="p">;</span>
+
+<span class="p">@</span><span class="nd">Component</span><span class="p">({</span>
+  <span class="na">selector</span><span class="p">:</span> <span class="dl">'</span><span class="s1">app-users-table</span><span class="dl">'</span><span class="p">,</span>
+  <span class="na">template</span><span class="p">:</span> <span class="s2">`
+    &lt;div class="users-table"&gt;
+      &lt;button type="button" (click)="refresh.emit()" [disabled]="loading"&gt;Reload&lt;/button&gt;
+      &lt;table *ngIf="!loading; else loadingTpl"&gt;
+        &lt;tr&gt;&lt;th&gt;Name&lt;/th&gt;&lt;th&gt;Status&lt;/th&gt;&lt;th&gt;&lt;/th&gt;&lt;/tr&gt;
+        &lt;tr *ngFor="let u of users"&gt;
+          &lt;td&gt;&lt;/td&gt;
+          &lt;td&gt;&lt;/td&gt;
+          &lt;td&gt;&lt;button (click)="selectUser.emit(u.id)"&gt;Select&lt;/button&gt;&lt;/td&gt;
+        &lt;/tr&gt;
+      &lt;/table&gt;
+      &lt;ng-template #loadingTpl&gt;Loading...&lt;/ng-template&gt;
+    &lt;/div&gt;
+  `</span><span class="p">,</span>
+  <span class="na">changeDetection</span><span class="p">:</span> <span class="nx">ChangeDetectionStrategy</span><span class="p">.</span><span class="nx">OnPush</span>
+<span class="p">})</span>
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">UsersTableComponent</span> <span class="p">{</span>
+  <span class="p">@</span><span class="nd">Input</span><span class="p">()</span> <span class="nx">users</span><span class="p">:</span> <span class="nx">User</span><span class="p">[]</span> <span class="o">=</span> <span class="p">[];</span>
+  <span class="p">@</span><span class="nd">Input</span><span class="p">()</span> <span class="nx">loading</span> <span class="o">=</span> <span class="kc">false</span><span class="p">;</span>
+  <span class="p">@</span><span class="nd">Output</span><span class="p">()</span> <span class="nx">refresh</span> <span class="o">=</span> <span class="k">new</span> <span class="nx">EventEmitter</span><span class="o">&lt;</span><span class="k">void</span><span class="o">&gt;</span><span class="p">();</span>
+  <span class="p">@</span><span class="nd">Output</span><span class="p">()</span> <span class="nx">selectUser</span> <span class="o">=</span> <span class="k">new</span> <span class="nx">EventEmitter</span><span class="o">&lt;</span><span class="kr">string</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="p">}</span>
+</code></pre></div></div>
+
+<h3 id="dumb--user-card">Dumb – user card</h3>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">import</span> <span class="p">{</span> <span class="nx">Component</span><span class="p">,</span> <span class="nx">EventEmitter</span><span class="p">,</span> <span class="nx">Input</span><span class="p">,</span> <span class="nx">Output</span><span class="p">,</span> <span class="nx">ChangeDetectionStrategy</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/core</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">User</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">../../data/user.model</span><span class="dl">'</span><span class="p">;</span>
+
+<span class="p">@</span><span class="nd">Component</span><span class="p">({</span>
+  <span class="na">selector</span><span class="p">:</span> <span class="dl">'</span><span class="s1">app-user-card</span><span class="dl">'</span><span class="p">,</span>
+  <span class="na">template</span><span class="p">:</span> <span class="s2">`
+    &lt;article class="user-card"&gt;
+      &lt;header&gt;
+        &lt;h3&gt;&lt;/h3&gt;
+        &lt;button (click)="close.emit()"&gt;×&lt;/button&gt;
+      &lt;/header&gt;
+      &lt;p&gt;Status: &lt;/p&gt;
+    &lt;/article&gt;
+  `</span><span class="p">,</span>
+  <span class="na">changeDetection</span><span class="p">:</span> <span class="nx">ChangeDetectionStrategy</span><span class="p">.</span><span class="nx">OnPush</span>
+<span class="p">})</span>
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">UserCardComponent</span> <span class="p">{</span>
+  <span class="p">@</span><span class="nd">Input</span><span class="p">()</span> <span class="nx">user</span><span class="p">:</span> <span class="nx">User</span> <span class="o">|</span> <span class="kc">null</span> <span class="o">=</span> <span class="kc">null</span><span class="p">;</span>
+  <span class="p">@</span><span class="nd">Output</span><span class="p">()</span> <span class="nx">close</span> <span class="o">=</span> <span class="k">new</span> <span class="nx">EventEmitter</span><span class="o">&lt;</span><span class="k">void</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="p">}</span>
+</code></pre></div></div>
+
+<h2 id="antipatterns">Anti‑patterns</h2>
+
+<ul>
+  <li>Dumb component calls an HTTP service – loses reusability.</li>
+  <li><code class="language-plaintext highlighter-rouge">@Output()</code> emits a high‑level semantic action (e.g. <code class="language-plaintext highlighter-rouge">saveAllAndNavigate</code>) – split into simpler events and let the smart layer compose them.</li>
+  <li>Passing the whole application state as a giant object – prefer narrow, derived <code class="language-plaintext highlighter-rouge">@Input()</code> values.</li>
+  <li>Mutating the input array (<code class="language-plaintext highlighter-rouge">this.users.push(...)</code>). Instead emit an event upward.</li>
+</ul>
+
+<h2 id="testing">Testing</h2>
+
+<ul>
+  <li>Dumb: DOM tests (Angular Testing Library / Jest) – provide Inputs, assert markup + emitted Outputs.</li>
+  <li>Smart: Logic tests – mock services, assert computed signal values or public properties.</li>
+</ul>
+
+<h2 id="dumb-component-checklist">Dumb component checklist</h2>
+
+<ul>
+  <li>Only <code class="language-plaintext highlighter-rouge">@Input()</code> / <code class="language-plaintext highlighter-rouge">@Output()</code> + tiny local UI state? ✔</li>
+  <li>No services injected? ✔</li>
+  <li>OnPush change detection? ✔</li>
+  <li>Event names in verbs describing change: <code class="language-plaintext highlighter-rouge">changed</code>, <code class="language-plaintext highlighter-rouge">selected</code>, <code class="language-plaintext highlighter-rouge">closed</code>, <code class="language-plaintext highlighter-rouge">submitted</code>? ✔</li>
+  <li>No domain/business calculations hidden inside? ✔</li>
+</ul>
+
+<h2 id="migrating-a-large-existing-component">Migrating a large existing component</h2>
+
+<ol>
+  <li>Answer: Where do data come from? Who mutates them? What is pure display?</li>
+  <li>Extract UI regions into separate dumb components – initially only parameters, no logic.</li>
+  <li>Move data acquisition logic into a new smart container.</li>
+  <li>Replace local subscriptions with Signals + <code class="language-plaintext highlighter-rouge">fromObservable</code> if using RxJS.</li>
+  <li>Simplify Inputs – remove those derivable at the container level.</li>
+</ol>
+
+<h2 id="faq-how-many-smart-components-per-module">FAQ: How many smart components per module?</h2>
+
+<p>As many as there are distinct “screens” / scenes aggregating multiple data sources. You may nest smaller smart containers (e.g. a sub-section doing its own reload) but do so deliberately.</p>
+
+<h2 id="summary">Summary</h2>
+
+<p>Separating smart and dumb components is not overhead—it is an investment. It enables smoother shifts in reactive technology, simpler testing, and agile refactoring. Start each new component as dumb; only when it needs orchestration, introduce a container.</p>
+
+    <hr>
+  </div>
+
+  <div class="date">
+    <i class="fa fa-calendar fa-fw" aria-hidden="true"></i>&nbsp;Date:<span style="color: #333333; font-weight: normal;">&nbsp;July 26, 2025</span>
+  </div>
+
+  <div class="post-categories">
+    <i class="fa fa-tags fa-fw" aria-hidden="true"></i>&nbsp;Tags:&nbsp;
+      
+      
+      <a class="categories-button"<a href="/categories/#angular">angular</a>
+      
+      
+      <a class="categories-button"<a href="/categories/#architecture">architecture</a>
+      
+      
+  </div>
+
+  <div class="related-posts">
+    <div class="related-posts">
+  <i class="fa fa-list-alt fa-fw" aria-hidden="true"></i>&nbsp;<span class="related-posts-heading">Related Posts:</span><br>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
+  
+    
+  
+  
+
+  
+  
+
+  
+
+  
+
+  
+  
+
+  
+  
+
+  
+  
+
+  
+
+  
+
+  
+  
+
+  
+  
+
+  
+  
+
+  
+
+  
+
+  
+  
+
+
+
+
+  
+
+  
+    <div class="related-posts-post">
+  <a href="/angular/signals/2025/07/24/angular-signals-fromobservable-toobservable/">
+    Angular Signals: using fromObservable and toObservable – best practices
+  </a>
+</div>
+
+
+    
+  
+
+  
+    <div class="related-posts-post">
+  <a href="/angular/rxjs/architecture/2025/03/01/angular-reactive-state-rxjs-scan/">
+    Reactive State in Angular with RxJS: the scan + operations pattern
+  </a>
+</div>
+
+
+    
+  
+
+  
+    <div class="related-posts-post">
+  <a href="/javascript/rxjs/architecture/2025/02/12/angular-custom-observable-implementation/">
+    How to implement your own Observable (mini Rx) in TypeScript
+  </a>
+</div>
+
+
+    
+  
+
+
+
+
+
+
+
+
+
+
+</div>
+
+  </div>
+
+  <div class="post-nav">
+    <div class="post-nav">
+  <p>
+    
+    <span class="post-nav-label">Previous:</span><br>
+    <a href="/angular/signals/2025/07/24/angular-signals-fromobservable-toobservable/">&#9194;&nbsp;Angular Signals: using fromObservable and toObservable – best practices</a>
+    
+  </p>
+  <p>
+    
+  </p>
+</div>
+
+  </div>
+
+</article>
+
+    </div>
+
+    <div class="wrapper-footer">
+      <div class="container">
+        <footer class="footer"><div class="social-icons"><a class="social-icon" href="https://github.com/cwianek"><i class="fa fa-github-square fa-2x" title="GitHub"></i></a></div><div class="copyright">
+            
+            <p>&copy; 2025 Dev Notes. Powered by <a href="https://jekyllrb.com" rel="nofollow">Jekyll</a> &amp; <a href="https://github.com/forever-jekyll/forever-jekyll" rel="nofollow">Forever Jekyll</a>.</p>
+            
+          </div>
+        </footer>
+      </div>
+    </div>
+
+    <script defer src="https://cdn.plyr.io/3.7.8/plyr.js"></script>
+    <script>
+      const player = new Plyr("#player", { noCookie: true, rel: 0, showinfo: 0, iv_load_policy: 3, modestbranding: 1, playsinline: 1 , enablejsapi: 1, autoplay: 0, focused: true, global: false });
+      window.player = player;
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/gh/mcstudios/glightbox/dist/js/glightbox.min.js"></script>
+    <script type="text/javascript">
+      const lightbox = GLightbox({
+          touchNavigation: true,
+          loop: true,
+          autoplayVideos: true
+      });
+    </script>
+
+    <script defer src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <script>mermaid.initialize({startOnLoad:true});</script>
+
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js" integrity="sha384-cpW21h6RZv/phavutF+AuVYrr+dA8xD9zs6FwLpaCct6O9ctzYFfFr4dgmgccOTx" crossorigin="anonymous"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" integrity="sha384-+VBxd3r6XgURycqtZ117nYw44OOcIax56Z4dCRWbxyPt0Koah1uHoK0o4+/RRE05" crossorigin="anonymous"
+            onload="renderMathInElement(document.body,{
+                    delimiters: [
+                    { left: '$$',  right: '$$',  display: true  },
+                    { left: '$',   right: '$',   display: false },
+                    { left: '\\[', right: '\\]', display: true  },
+                    { left: '\\(', right: '\\)', display: false }
+                    ]});">
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/darkmode-js@1.5.7/lib/darkmode-js.min.js"></script>
+    <script>
+      function addDarkmodeWidget() {
+        new Darkmode().showWidget();
+        window.addEventListener('load', addDarkmodeWidget);
+      }
+      const options = {
+        label: '🌓',
+      }
+      const darkmode = new Darkmode(options);
+            darkmode.showWidget();
+    </script>
+
+  </body>
+</html>

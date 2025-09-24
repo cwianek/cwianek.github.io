@@ -1,0 +1,896 @@
+<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom" xml:lang="en"><generator uri="https://jekyllrb.com/" version="4.4.1">Jekyll</generator><link href="http://localhost:4000/feed.xml" rel="self" type="application/atom+xml" /><link href="http://localhost:4000/" rel="alternate" type="text/html" hreflang="en" /><updated>2025-09-24T11:53:03+02:00</updated><id>http://localhost:4000/feed.xml</id><title type="html">Dev Notes</title><subtitle>Exploring the technologies that shape our digital future, one line of code at a time. A personal blog on tech, trends, and creation.</subtitle><entry><title type="html">Angular: Smart vs Dumb Components – designing for reusability</title><link href="http://localhost:4000/angular/architecture/2025/07/26/angular-smart-dumb-components/" rel="alternate" type="text/html" title="Angular: Smart vs Dumb Components – designing for reusability" /><published>2025-07-26T00:00:00+02:00</published><updated>2025-07-26T00:00:00+02:00</updated><id>http://localhost:4000/angular/architecture/2025/07/26/angular-smart-dumb-components</id><content type="html" xml:base="http://localhost:4000/angular/architecture/2025/07/26/angular-smart-dumb-components/"><![CDATA[<p>Separating components into <strong>smart (container)</strong> and <strong>dumb (presentational)</strong> is a simple pattern that yields big wins: higher reusability, easier tests, clearer data flow, and simpler migration to other reactive APIs (e.g. Signals).</p>
+
+<!--more-->
+
+<h2 id="definitions">Definitions</h2>
+
+<ul>
+  <li><strong>Smart (Container) Component</strong>: Orchestrates data: fetches from services, combines streams, aggregates, maps, reacts to router changes or global state. It does not care about detailed UI markup—just passes data down and handles outgoing events.</li>
+  <li><strong>Dumb (Presentational) Component</strong>: Receives data only via <code class="language-plaintext highlighter-rouge">@Input()</code>, emits events via <code class="language-plaintext highlighter-rouge">@Output()</code>. No service / router / store calls. Zero domain logic—only UI + minor visual transformation. Easy to relocate or share across projects.</li>
+</ul>
+
+<h2 id="why-bother">Why bother?</h2>
+
+<ul>
+  <li>Reusability: The same presentational component can appear in a dashboard, modal, or lazy module.</li>
+  <li>Testing: A dumb component is tested like a pure UI function: inputs -&gt; DOM.</li>
+  <li>Lower cognitive load: Domain logic doesn’t mix with markup.</li>
+  <li>Easier refactoring: Changing how data is sourced (Signals, NGRX, TanStack Query) stays in the smart layer.</li>
+  <li>Granular updates: In Angular 16+ signals + small presentational components = precise reactivity.</li>
+</ul>
+
+<h2 id="quick-mental-comparison-table">Quick mental comparison table</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Aspect</th>
+      <th>Smart</th>
+      <th>Dumb</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Data source</td>
+      <td>Services / store / router</td>
+      <td><code class="language-plaintext highlighter-rouge">@Input()</code></td>
+    </tr>
+    <tr>
+      <td>Emits events?</td>
+      <td>Handles &amp; delegates</td>
+      <td><code class="language-plaintext highlighter-rouge">@Output()</code></td>
+    </tr>
+    <tr>
+      <td>Testing style</td>
+      <td>Mock dependencies</td>
+      <td>Simple DOM assertions</td>
+    </tr>
+    <tr>
+      <td>Reusability</td>
+      <td>Low/Medium</td>
+      <td>High</td>
+    </tr>
+    <tr>
+      <td>Dependencies</td>
+      <td>Many</td>
+      <td>Minimal</td>
+    </tr>
+    <tr>
+      <td>Role</td>
+      <td>Orchestration</td>
+      <td>Presentation</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="design-rules">Design rules</h2>
+
+<ol>
+  <li>Component starts “bloating”? Extract part of the UI into a dumb component.</li>
+  <li>No services in dumb components (exception: trivial pure helper is better as a pipe or pure function anyway).</li>
+  <li>Data flows down (Input), events bubble up (Output). Avoid two‑way <code class="language-plaintext highlighter-rouge">[(ngModel)]</code> if it obscures direction.</li>
+  <li>Data aggregation (joining sources) belongs in smart components.</li>
+  <li>Do not mutate inputs inside dumb components—clone if you must transform.</li>
+  <li>Dumb components may keep tiny local UI state (e.g. expanded panel) if it is not domain state.</li>
+</ol>
+
+<h2 id="directory-structure-example">Directory structure (example)</h2>
+
+<div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>src/app/
+  features/
+    users/
+      containers/
+        users-page/
+          users-page.component.ts  (smart)
+      components/
+        users-table/
+          users-table.component.ts (dumb)
+        user-card/
+          user-card.component.ts   (dumb)
+  shared/
+    components/ (generic dumb)
+    ui/ (primitives: button, card, modal)
+</code></pre></div></div>
+
+<h2 id="example-with-signals-angular-16">Example with Signals (Angular 16+)</h2>
+
+<h3 id="smart-container">Smart (container)</h3>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">import</span> <span class="p">{</span> <span class="nx">Component</span><span class="p">,</span> <span class="nx">computed</span><span class="p">,</span> <span class="nx">inject</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/core</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">UsersService</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">../../data/users.service</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">fromObservable</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/core/rxjs-interop</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">map</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">rxjs/operators</span><span class="dl">'</span><span class="p">;</span>
+
+<span class="p">@</span><span class="nd">Component</span><span class="p">({</span>
+  <span class="na">selector</span><span class="p">:</span> <span class="dl">'</span><span class="s1">app-users-page</span><span class="dl">'</span><span class="p">,</span>
+  <span class="na">template</span><span class="p">:</span> <span class="s2">`
+    &lt;app-users-table
+      [users]="activeSortedUsers()"
+      [loading]="loading()"
+      (refresh)="reload()"
+      (selectUser)="onSelect($event)" /&gt;
+
+    &lt;app-user-card
+      *ngIf="selectedUser()"
+      [user]="selectedUser()"
+      (close)="clearSelection()"/&gt;
+  `</span>
+<span class="p">})</span>
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">UsersPageComponent</span> <span class="p">{</span>
+  <span class="k">private</span> <span class="nx">svc</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">UsersService</span><span class="p">);</span>
+
+  <span class="k">private</span> <span class="nx">reloadTrigger</span> <span class="o">=</span> <span class="nf">fromObservable</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">svc</span><span class="p">.</span><span class="nx">reload$</span><span class="p">,</span> <span class="p">{</span> <span class="na">initialValue</span><span class="p">:</span> <span class="mi">0</span> <span class="p">});</span>
+
+  <span class="c1">// Stream -&gt; Signal (raw data)</span>
+  <span class="k">private</span> <span class="nx">usersRaw</span> <span class="o">=</span> <span class="nf">fromObservable</span><span class="p">(</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">svc</span><span class="p">.</span><span class="nf">getUsersStream</span><span class="p">(),</span>
+    <span class="p">{</span> <span class="na">initialValue</span><span class="p">:</span> <span class="p">[]</span> <span class="p">}</span>
+  <span class="p">);</span>
+
+  <span class="nx">loading</span> <span class="o">=</span> <span class="nf">computed</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="k">this</span><span class="p">.</span><span class="nx">svc</span><span class="p">.</span><span class="nf">loading</span><span class="p">());</span> <span class="c1">// e.g. a signal exposed by the service</span>
+
+  <span class="nx">activeSortedUsers</span> <span class="o">=</span> <span class="nf">computed</span><span class="p">(()</span> <span class="o">=&gt;</span>
+    <span class="p">[...</span><span class="k">this</span><span class="p">.</span><span class="nf">usersRaw</span><span class="p">().</span><span class="nf">filter</span><span class="p">(</span><span class="nx">u</span> <span class="o">=&gt;</span> <span class="nx">u</span><span class="p">.</span><span class="nx">active</span><span class="p">)].</span><span class="nf">sort</span><span class="p">((</span><span class="nx">a</span><span class="p">,</span><span class="nx">b</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">a</span><span class="p">.</span><span class="nx">name</span><span class="p">.</span><span class="nf">localeCompare</span><span class="p">(</span><span class="nx">b</span><span class="p">.</span><span class="nx">name</span><span class="p">))</span>
+  <span class="p">);</span>
+
+  <span class="nx">selectedUser</span> <span class="o">=</span> <span class="nf">computed</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="k">this</span><span class="p">.</span><span class="nx">svc</span><span class="p">.</span><span class="nf">selectedUser</span><span class="p">());</span>
+
+  <span class="nf">reload</span><span class="p">()</span> <span class="p">{</span> <span class="k">this</span><span class="p">.</span><span class="nx">svc</span><span class="p">.</span><span class="nf">triggerReload</span><span class="p">();</span> <span class="p">}</span>
+  <span class="nf">onSelect</span><span class="p">(</span><span class="nx">userId</span><span class="p">:</span> <span class="kr">string</span><span class="p">)</span> <span class="p">{</span> <span class="k">this</span><span class="p">.</span><span class="nx">svc</span><span class="p">.</span><span class="nf">setSelected</span><span class="p">(</span><span class="nx">userId</span><span class="p">);</span> <span class="p">}</span>
+  <span class="nf">clearSelection</span><span class="p">()</span> <span class="p">{</span> <span class="k">this</span><span class="p">.</span><span class="nx">svc</span><span class="p">.</span><span class="nf">clearSelected</span><span class="p">();</span> <span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+
+<h3 id="dumb-presentational--table">Dumb (presentational) – table</h3>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">import</span> <span class="p">{</span> <span class="nx">Component</span><span class="p">,</span> <span class="nx">EventEmitter</span><span class="p">,</span> <span class="nx">Input</span><span class="p">,</span> <span class="nx">Output</span><span class="p">,</span> <span class="nx">ChangeDetectionStrategy</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/core</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">User</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">../../data/user.model</span><span class="dl">'</span><span class="p">;</span>
+
+<span class="p">@</span><span class="nd">Component</span><span class="p">({</span>
+  <span class="na">selector</span><span class="p">:</span> <span class="dl">'</span><span class="s1">app-users-table</span><span class="dl">'</span><span class="p">,</span>
+  <span class="na">template</span><span class="p">:</span> <span class="s2">`
+    &lt;div class="users-table"&gt;
+      &lt;button type="button" (click)="refresh.emit()" [disabled]="loading"&gt;Reload&lt;/button&gt;
+      &lt;table *ngIf="!loading; else loadingTpl"&gt;
+        &lt;tr&gt;&lt;th&gt;Name&lt;/th&gt;&lt;th&gt;Status&lt;/th&gt;&lt;th&gt;&lt;/th&gt;&lt;/tr&gt;
+        &lt;tr *ngFor="let u of users"&gt;
+          &lt;td&gt;&lt;/td&gt;
+          &lt;td&gt;&lt;/td&gt;
+          &lt;td&gt;&lt;button (click)="selectUser.emit(u.id)"&gt;Select&lt;/button&gt;&lt;/td&gt;
+        &lt;/tr&gt;
+      &lt;/table&gt;
+      &lt;ng-template #loadingTpl&gt;Loading...&lt;/ng-template&gt;
+    &lt;/div&gt;
+  `</span><span class="p">,</span>
+  <span class="na">changeDetection</span><span class="p">:</span> <span class="nx">ChangeDetectionStrategy</span><span class="p">.</span><span class="nx">OnPush</span>
+<span class="p">})</span>
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">UsersTableComponent</span> <span class="p">{</span>
+  <span class="p">@</span><span class="nd">Input</span><span class="p">()</span> <span class="nx">users</span><span class="p">:</span> <span class="nx">User</span><span class="p">[]</span> <span class="o">=</span> <span class="p">[];</span>
+  <span class="p">@</span><span class="nd">Input</span><span class="p">()</span> <span class="nx">loading</span> <span class="o">=</span> <span class="kc">false</span><span class="p">;</span>
+  <span class="p">@</span><span class="nd">Output</span><span class="p">()</span> <span class="nx">refresh</span> <span class="o">=</span> <span class="k">new</span> <span class="nx">EventEmitter</span><span class="o">&lt;</span><span class="k">void</span><span class="o">&gt;</span><span class="p">();</span>
+  <span class="p">@</span><span class="nd">Output</span><span class="p">()</span> <span class="nx">selectUser</span> <span class="o">=</span> <span class="k">new</span> <span class="nx">EventEmitter</span><span class="o">&lt;</span><span class="kr">string</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="p">}</span>
+</code></pre></div></div>
+
+<h3 id="dumb--user-card">Dumb – user card</h3>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">import</span> <span class="p">{</span> <span class="nx">Component</span><span class="p">,</span> <span class="nx">EventEmitter</span><span class="p">,</span> <span class="nx">Input</span><span class="p">,</span> <span class="nx">Output</span><span class="p">,</span> <span class="nx">ChangeDetectionStrategy</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/core</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">User</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">../../data/user.model</span><span class="dl">'</span><span class="p">;</span>
+
+<span class="p">@</span><span class="nd">Component</span><span class="p">({</span>
+  <span class="na">selector</span><span class="p">:</span> <span class="dl">'</span><span class="s1">app-user-card</span><span class="dl">'</span><span class="p">,</span>
+  <span class="na">template</span><span class="p">:</span> <span class="s2">`
+    &lt;article class="user-card"&gt;
+      &lt;header&gt;
+        &lt;h3&gt;&lt;/h3&gt;
+        &lt;button (click)="close.emit()"&gt;×&lt;/button&gt;
+      &lt;/header&gt;
+      &lt;p&gt;Status: &lt;/p&gt;
+    &lt;/article&gt;
+  `</span><span class="p">,</span>
+  <span class="na">changeDetection</span><span class="p">:</span> <span class="nx">ChangeDetectionStrategy</span><span class="p">.</span><span class="nx">OnPush</span>
+<span class="p">})</span>
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">UserCardComponent</span> <span class="p">{</span>
+  <span class="p">@</span><span class="nd">Input</span><span class="p">()</span> <span class="nx">user</span><span class="p">:</span> <span class="nx">User</span> <span class="o">|</span> <span class="kc">null</span> <span class="o">=</span> <span class="kc">null</span><span class="p">;</span>
+  <span class="p">@</span><span class="nd">Output</span><span class="p">()</span> <span class="nx">close</span> <span class="o">=</span> <span class="k">new</span> <span class="nx">EventEmitter</span><span class="o">&lt;</span><span class="k">void</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="p">}</span>
+</code></pre></div></div>
+
+<h2 id="antipatterns">Anti‑patterns</h2>
+
+<ul>
+  <li>Dumb component calls an HTTP service – loses reusability.</li>
+  <li><code class="language-plaintext highlighter-rouge">@Output()</code> emits a high‑level semantic action (e.g. <code class="language-plaintext highlighter-rouge">saveAllAndNavigate</code>) – split into simpler events and let the smart layer compose them.</li>
+  <li>Passing the whole application state as a giant object – prefer narrow, derived <code class="language-plaintext highlighter-rouge">@Input()</code> values.</li>
+  <li>Mutating the input array (<code class="language-plaintext highlighter-rouge">this.users.push(...)</code>). Instead emit an event upward.</li>
+</ul>
+
+<h2 id="testing">Testing</h2>
+
+<ul>
+  <li>Dumb: DOM tests (Angular Testing Library / Jest) – provide Inputs, assert markup + emitted Outputs.</li>
+  <li>Smart: Logic tests – mock services, assert computed signal values or public properties.</li>
+</ul>
+
+<h2 id="dumb-component-checklist">Dumb component checklist</h2>
+
+<ul>
+  <li>Only <code class="language-plaintext highlighter-rouge">@Input()</code> / <code class="language-plaintext highlighter-rouge">@Output()</code> + tiny local UI state? ✔</li>
+  <li>No services injected? ✔</li>
+  <li>OnPush change detection? ✔</li>
+  <li>Event names in verbs describing change: <code class="language-plaintext highlighter-rouge">changed</code>, <code class="language-plaintext highlighter-rouge">selected</code>, <code class="language-plaintext highlighter-rouge">closed</code>, <code class="language-plaintext highlighter-rouge">submitted</code>? ✔</li>
+  <li>No domain/business calculations hidden inside? ✔</li>
+</ul>
+
+<h2 id="migrating-a-large-existing-component">Migrating a large existing component</h2>
+
+<ol>
+  <li>Answer: Where do data come from? Who mutates them? What is pure display?</li>
+  <li>Extract UI regions into separate dumb components – initially only parameters, no logic.</li>
+  <li>Move data acquisition logic into a new smart container.</li>
+  <li>Replace local subscriptions with Signals + <code class="language-plaintext highlighter-rouge">fromObservable</code> if using RxJS.</li>
+  <li>Simplify Inputs – remove those derivable at the container level.</li>
+</ol>
+
+<h2 id="faq-how-many-smart-components-per-module">FAQ: How many smart components per module?</h2>
+
+<p>As many as there are distinct “screens” / scenes aggregating multiple data sources. You may nest smaller smart containers (e.g. a sub-section doing its own reload) but do so deliberately.</p>
+
+<h2 id="summary">Summary</h2>
+
+<p>Separating smart and dumb components is not overhead—it is an investment. It enables smoother shifts in reactive technology, simpler testing, and agile refactoring. Start each new component as dumb; only when it needs orchestration, introduce a container.</p>]]></content><author><name></name></author><category term="angular" /><category term="architecture" /><category term="angular" /><category term="architecture" /><category term="components" /><category term="design" /><summary type="html"><![CDATA[Difference between smart (container) and dumb (presentational) components in Angular plus practical guidelines for designing highly reusable presentational components.]]></summary></entry><entry><title type="html">Angular Signals: using fromObservable and toObservable – best practices</title><link href="http://localhost:4000/angular/signals/2025/07/24/angular-signals-fromobservable-toobservable/" rel="alternate" type="text/html" title="Angular Signals: using fromObservable and toObservable – best practices" /><published>2025-07-24T00:00:00+02:00</published><updated>2025-07-24T00:00:00+02:00</updated><id>http://localhost:4000/angular/signals/2025/07/24/angular-signals-fromobservable-toobservable</id><content type="html" xml:base="http://localhost:4000/angular/signals/2025/07/24/angular-signals-fromobservable-toobservable/"><![CDATA[<p>Signals in Angular first appeared in Angular 16 as a <strong>Developer Preview</strong>. They provide fine‑grained reactivity based on dependency tracking, simplifying state handling in components compared to manually weaving RxJS streams + async pipe everywhere. In later versions (17, 18) the interop helpers (package <code class="language-plaintext highlighter-rouge">@angular/core/rxjs-interop</code>) matured. Always verify current docs because API status can evolve.</p>
+
+<!--more-->
+
+<h2 id="what-do-signals-give-you">What do Signals give you?</h2>
+
+<ul>
+  <li>Deterministic dependency recalculation – only the parts that depend on changed sources update.</li>
+  <li>A simpler mental model than deeply nested RxJS chains scattered across files.</li>
+  <li>Cleaner integration with Change Detection (often fewer manual <code class="language-plaintext highlighter-rouge">async</code> pipes / <code class="language-plaintext highlighter-rouge">subscribe</code>).</li>
+</ul>
+
+<h2 id="bridges-between-rxjs-and-signals">Bridges between RxJS and Signals</h2>
+
+<p>The package <code class="language-plaintext highlighter-rouge">@angular/core/rxjs-interop</code> offers:</p>
+
+<ul>
+  <li><code class="language-plaintext highlighter-rouge">toSignal(observable, options?)</code> – converts an Observable into a signal.</li>
+  <li><code class="language-plaintext highlighter-rouge">toObservable(signal)</code> – converts a signal into an Observable (when you must plug into existing RxJS pipelines / libraries).</li>
+  <li><code class="language-plaintext highlighter-rouge">fromObservable(observable, options?)</code> – an alternative, declarative name to create a signal from an Observable (emphasizes source intent).</li>
+</ul>
+
+<h2 id="a-common-antipattern">A common anti‑pattern</h2>
+
+<p>You create a signal from an Observable, then immediately convert it back to an Observable just to keep chaining RxJS operators.</p>
+
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">import</span> <span class="p">{</span> <span class="nx">Component</span><span class="p">,</span> <span class="nx">computed</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/core</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">HttpClient</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/common/http</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">map</span><span class="p">,</span> <span class="nx">switchMap</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">rxjs/operators</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">toSignal</span><span class="p">,</span> <span class="nx">toObservable</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/core/rxjs-interop</span><span class="dl">'</span><span class="p">;</span>
+
+<span class="p">@</span><span class="nd">Component</span><span class="p">({</span>
+  <span class="na">selector</span><span class="p">:</span> <span class="dl">'</span><span class="s1">app-users</span><span class="dl">'</span><span class="p">,</span>
+  <span class="na">template</span><span class="p">:</span> <span class="s2">`
+    &lt;ul&gt;
+      &lt;li *ngFor="let u of filteredUsers()"&gt;&lt;/li&gt;
+    &lt;/ul&gt;
+  `</span>
+<span class="p">})</span>
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">UsersComponent</span> <span class="p">{</span>
+  <span class="c1">// (ANTI-PATTERN) RxJS -&gt; signal first</span>
+  <span class="k">private</span> <span class="nx">users$</span> <span class="o">=</span> <span class="k">this</span><span class="p">.</span><span class="nx">http</span><span class="p">.</span><span class="kd">get</span><span class="o">&lt;</span><span class="kr">any</span><span class="p">[]</span><span class="o">&gt;</span><span class="p">(</span><span class="dl">'</span><span class="s1">/api/users</span><span class="dl">'</span><span class="p">).</span><span class="nf">pipe</span><span class="p">(</span>
+    <span class="nf">map</span><span class="p">(</span><span class="nx">list</span> <span class="o">=&gt;</span> <span class="nx">list</span><span class="p">.</span><span class="nf">filter</span><span class="p">(</span><span class="nx">u</span> <span class="o">=&gt;</span> <span class="o">!!</span><span class="nx">u</span><span class="p">.</span><span class="nx">active</span><span class="p">))</span>
+  <span class="p">);</span>
+
+  <span class="nx">users</span> <span class="o">=</span> <span class="nf">toSignal</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">users$</span><span class="p">,</span> <span class="p">{</span> <span class="na">initialValue</span><span class="p">:</span> <span class="p">[]</span> <span class="p">});</span>
+
+  <span class="c1">// (ANTI-PATTERN) Convert back to Observable only to keep using RxJS operators</span>
+  <span class="nx">extra$</span> <span class="o">=</span> <span class="nf">toObservable</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">users</span><span class="p">).</span><span class="nf">pipe</span><span class="p">(</span>
+    <span class="nf">switchMap</span><span class="p">(</span><span class="nx">list</span> <span class="o">=&gt;</span> <span class="k">this</span><span class="p">.</span><span class="nx">http</span><span class="p">.</span><span class="nf">get</span><span class="p">(</span><span class="s2">`/api/details?count=</span><span class="p">${</span><span class="nx">list</span><span class="p">.</span><span class="nx">length</span><span class="p">}</span><span class="s2">`</span><span class="p">))</span>
+  <span class="p">);</span>
+
+  <span class="c1">// ... more pipes / subscriptions – paradigm hopping</span>
+  <span class="nf">constructor</span><span class="p">(</span><span class="k">private</span> <span class="nx">http</span><span class="p">:</span> <span class="nx">HttpClient</span><span class="p">)</span> <span class="p">{}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+
+<p>Problems:</p>
+<ul>
+  <li>You bounce Observable -&gt; Signal -&gt; Observable.</li>
+  <li>Harder to trace data flow.</li>
+  <li>You lose the clarity of simple <code class="language-plaintext highlighter-rouge">computed</code> dependencies.</li>
+</ul>
+
+<h2 id="better-approach-use-fromobservable-once-then-build-dependencies-with-computed">Better approach: use <code class="language-plaintext highlighter-rouge">fromObservable</code> once, then build dependencies with <code class="language-plaintext highlighter-rouge">computed</code></h2>
+
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">import</span> <span class="p">{</span> <span class="nx">Component</span><span class="p">,</span> <span class="nx">computed</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/core</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">HttpClient</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/common/http</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">map</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">rxjs/operators</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">fromObservable</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/core/rxjs-interop</span><span class="dl">'</span><span class="p">;</span>
+
+<span class="kr">interface</span> <span class="nx">User</span> <span class="p">{</span>
+  <span class="nl">id</span><span class="p">:</span> <span class="kr">number</span><span class="p">;</span>
+  <span class="nl">name</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="nl">active</span><span class="p">:</span> <span class="nx">boolean</span><span class="p">;</span>
+  <span class="nl">score</span><span class="p">:</span> <span class="kr">number</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="p">@</span><span class="nd">Component</span><span class="p">({</span>
+  <span class="na">selector</span><span class="p">:</span> <span class="dl">'</span><span class="s1">app-users</span><span class="dl">'</span><span class="p">,</span>
+  <span class="na">template</span><span class="p">:</span> <span class="s2">`
+    &lt;h3&gt;Active users ()&lt;/h3&gt;
+    &lt;ul&gt;
+      &lt;li *ngFor="let u of sortedActive()"&gt; – &lt;/li&gt;
+    &lt;/ul&gt;
+    &lt;p&gt;Average score: &lt;/p&gt;
+  `</span>
+<span class="p">})</span>
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">UsersComponent</span> <span class="p">{</span>
+  <span class="c1">// Single entry point Observable -&gt; Signal</span>
+  <span class="k">private</span> <span class="nx">usersRaw</span> <span class="o">=</span> <span class="nf">fromObservable</span><span class="p">(</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">http</span><span class="p">.</span><span class="kd">get</span><span class="o">&lt;</span><span class="nx">User</span><span class="p">[]</span><span class="o">&gt;</span><span class="p">(</span><span class="dl">'</span><span class="s1">/api/users</span><span class="dl">'</span><span class="p">).</span><span class="nf">pipe</span><span class="p">(</span>
+      <span class="c1">// light shaping still fine in RxJS if it clarifies intent</span>
+      <span class="nf">map</span><span class="p">(</span><span class="nx">list</span> <span class="o">=&gt;</span> <span class="nx">list</span><span class="p">.</span><span class="nf">map</span><span class="p">(</span><span class="nx">u</span> <span class="o">=&gt;</span> <span class="p">({</span> <span class="p">...</span><span class="nx">u</span><span class="p">,</span> <span class="na">score</span><span class="p">:</span> <span class="nx">u</span><span class="p">.</span><span class="nx">score</span> <span class="o">??</span> <span class="mi">0</span> <span class="p">})))</span>
+    <span class="p">),</span>
+    <span class="p">{</span> <span class="na">initialValue</span><span class="p">:</span> <span class="p">[]</span> <span class="kd">as </span><span class="nx">User</span><span class="p">[]</span> <span class="p">}</span>
+  <span class="p">);</span>
+
+  <span class="c1">// Dependent signals via computed – clean &amp; declarative</span>
+  <span class="nx">activeUsers</span> <span class="o">=</span> <span class="nf">computed</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="k">this</span><span class="p">.</span><span class="nf">usersRaw</span><span class="p">().</span><span class="nf">filter</span><span class="p">(</span><span class="nx">u</span> <span class="o">=&gt;</span> <span class="nx">u</span><span class="p">.</span><span class="nx">active</span><span class="p">));</span>
+
+  <span class="nx">sortedActive</span> <span class="o">=</span> <span class="nf">computed</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="p">[...</span><span class="k">this</span><span class="p">.</span><span class="nf">activeUsers</span><span class="p">()].</span><span class="nf">sort</span><span class="p">((</span><span class="nx">a</span><span class="p">,</span> <span class="nx">b</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">b</span><span class="p">.</span><span class="nx">score</span> <span class="o">-</span> <span class="nx">a</span><span class="p">.</span><span class="nx">score</span><span class="p">));</span>
+
+  <span class="nx">activeCount</span> <span class="o">=</span> <span class="nf">computed</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="k">this</span><span class="p">.</span><span class="nf">activeUsers</span><span class="p">().</span><span class="nx">length</span><span class="p">);</span>
+
+  <span class="nx">averageScore</span> <span class="o">=</span> <span class="nf">computed</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="p">{</span>
+    <span class="kd">const</span> <span class="nx">list</span> <span class="o">=</span> <span class="k">this</span><span class="p">.</span><span class="nf">activeUsers</span><span class="p">();</span>
+    <span class="k">if </span><span class="p">(</span><span class="o">!</span><span class="nx">list</span><span class="p">.</span><span class="nx">length</span><span class="p">)</span> <span class="k">return</span> <span class="mi">0</span><span class="p">;</span>
+    <span class="k">return</span> <span class="nb">Math</span><span class="p">.</span><span class="nf">round</span><span class="p">(</span><span class="nx">list</span><span class="p">.</span><span class="nf">reduce</span><span class="p">((</span><span class="nx">acc</span><span class="p">,</span> <span class="nx">u</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">acc</span> <span class="o">+</span> <span class="nx">u</span><span class="p">.</span><span class="nx">score</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">/</span> <span class="nx">list</span><span class="p">.</span><span class="nx">length</span><span class="p">);</span>
+  <span class="p">});</span>
+
+  <span class="nf">constructor</span><span class="p">(</span><span class="k">private</span> <span class="nx">http</span><span class="p">:</span> <span class="nx">HttpClient</span><span class="p">)</span> <span class="p">{}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+
+<p>Benefits:</p>
+<ul>
+  <li>One-time conversion from RxJS into Signals world.</li>
+  <li>Reactive derivations (counts, sorting, aggregations) are concise and cheap to maintain.</li>
+  <li>Easy debugging – inspect signal dependency graph.</li>
+</ul>
+
+<h2 id="when-does-toobservable-still-make-sense">When does <code class="language-plaintext highlighter-rouge">toObservable</code> still make sense?</h2>
+
+<ul>
+  <li>A component/service must expose an API as an Observable (legacy consumers, third‑party libs).</li>
+  <li>You need heavy RxJS operator logic (timers, multicast specifics) that would be awkward or verbose in chained <code class="language-plaintext highlighter-rouge">computed</code> signals. Then: Signal source -&gt; <code class="language-plaintext highlighter-rouge">toObservable(signal)</code> -&gt; short RxJS pipeline -&gt; optionally <code class="language-plaintext highlighter-rouge">fromObservable</code> back if the result is long‑lived in Signals.</li>
+</ul>
+
+<h2 id="minimal-migration-pattern-from-an-existing-stream">Minimal migration pattern from an existing stream</h2>
+
+<p>Old:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nx">items$</span> <span class="o">=</span> <span class="k">this</span><span class="p">.</span><span class="nx">http</span><span class="p">.</span><span class="kd">get</span><span class="o">&lt;</span><span class="nx">Item</span><span class="p">[]</span><span class="o">&gt;</span><span class="p">(</span><span class="dl">'</span><span class="s1">/api/items</span><span class="dl">'</span><span class="p">).</span><span class="nf">pipe</span><span class="p">(</span>
+  <span class="nf">map</span><span class="p">(</span><span class="nx">xs</span> <span class="o">=&gt;</span> <span class="nx">xs</span><span class="p">.</span><span class="nf">filter</span><span class="p">(</span><span class="nx">x</span> <span class="o">=&gt;</span> <span class="nx">x</span><span class="p">.</span><span class="nx">enabled</span><span class="p">)),</span>
+  <span class="nf">shareReplay</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+<span class="p">);</span>
+</code></pre></div></div>
+<p>Migration:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nx">items</span> <span class="o">=</span> <span class="nf">fromObservable</span><span class="p">(</span>
+  <span class="k">this</span><span class="p">.</span><span class="nx">http</span><span class="p">.</span><span class="kd">get</span><span class="o">&lt;</span><span class="nx">Item</span><span class="p">[]</span><span class="o">&gt;</span><span class="p">(</span><span class="dl">'</span><span class="s1">/api/items</span><span class="dl">'</span><span class="p">),</span>
+  <span class="p">{</span> <span class="na">initialValue</span><span class="p">:</span> <span class="p">[]</span> <span class="kd">as </span><span class="nx">Item</span><span class="p">[]</span> <span class="p">}</span>
+<span class="p">);</span>
+<span class="nx">filtered</span> <span class="o">=</span> <span class="nf">computed</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="nf">items</span><span class="p">().</span><span class="nf">filter</span><span class="p">(</span><span class="nx">x</span> <span class="o">=&gt;</span> <span class="nx">x</span><span class="p">.</span><span class="nx">enabled</span><span class="p">));</span>
+</code></pre></div></div>
+<p>If you need a side effect:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">import</span> <span class="p">{</span> <span class="nx">effect</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/core</span><span class="dl">'</span><span class="p">;</span>
+
+<span class="nx">logEffect</span> <span class="o">=</span> <span class="nf">effect</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="p">{</span>
+  <span class="nx">console</span><span class="p">.</span><span class="nf">log</span><span class="p">(</span><span class="dl">'</span><span class="s1">Current count:</span><span class="dl">'</span><span class="p">,</span> <span class="k">this</span><span class="p">.</span><span class="nf">filtered</span><span class="p">().</span><span class="nx">length</span><span class="p">);</span>
+<span class="p">});</span>
+</code></pre></div></div>
+
+<h2 id="best-practices">Best practices</h2>
+
+<ol>
+  <li>Convert only once (Observable -&gt; Signal) as close to the data source as possible.</li>
+  <li>Prefer <code class="language-plaintext highlighter-rouge">computed</code> over re-entering RxJS for simple synchronous derivations.</li>
+  <li>Treat <code class="language-plaintext highlighter-rouge">toObservable</code> as an escape hatch, not a default step.</li>
+  <li>Unit test signals by invoking them and checking values – no subscription boilerplate.</li>
+  <li>Avoid burying business logic in long RxJS chains when a few small <code class="language-plaintext highlighter-rouge">computed</code> signals are clearer.</li>
+</ol>
+
+<h2 id="summary">Summary</h2>
+
+<p><code class="language-plaintext highlighter-rouge">fromObservable</code> and <code class="language-plaintext highlighter-rouge">toObservable</code> are interop bridges, not the goal. Use <code class="language-plaintext highlighter-rouge">fromObservable</code> to bring async sources into Signals, then layer transformations via <code class="language-plaintext highlighter-rouge">computed</code>. Reserve <code class="language-plaintext highlighter-rouge">toObservable</code> for moments you truly must rejoin the RxJS ecosystem.</p>]]></content><author><name></name></author><category term="angular" /><category term="signals" /><category term="angular" /><category term="signals" /><category term="rxjs" /><category term="fromObservable" /><category term="toObservable" /><summary type="html"><![CDATA[Introduction to Angular Signals and how to correctly bridge with RxJS using fromObservable and toObservable.]]></summary></entry><entry><title type="html">Reactive State in Angular with RxJS: the scan + operations pattern</title><link href="http://localhost:4000/angular/rxjs/architecture/2025/03/01/angular-reactive-state-rxjs-scan/" rel="alternate" type="text/html" title="Reactive State in Angular with RxJS: the scan + operations pattern" /><published>2025-03-01T00:00:00+01:00</published><updated>2025-03-01T00:00:00+01:00</updated><id>http://localhost:4000/angular/rxjs/architecture/2025/03/01/angular-reactive-state-rxjs-scan</id><content type="html" xml:base="http://localhost:4000/angular/rxjs/architecture/2025/03/01/angular-reactive-state-rxjs-scan/"><![CDATA[<p>Reactive state management in Angular does not always require a heavyweight library. A powerful minimalist approach is to model state as a <strong>reduced stream of operations</strong>: push pure transformation functions into a subject, and fold them into the current state with <code class="language-plaintext highlighter-rouge">scan</code>. This post explains the pattern using a message/thread example, shows pitfalls, and modern refinements.</p>
+
+<!--more-->
+
+<h2 id="core-idea">Core idea</h2>
+
+<ol>
+  <li>Represent state as a single immutable (or effectively immutable) value (e.g. <code class="language-plaintext highlighter-rouge">Message[]</code>).</li>
+  <li>Represent every change as an <em>operation function</em>: <code class="language-plaintext highlighter-rouge">(prev: State) =&gt; State</code>.</li>
+  <li>Emit those operations into an <code class="language-plaintext highlighter-rouge">updates</code> stream.</li>
+  <li>Accumulate them with <code class="language-plaintext highlighter-rouge">scan</code> to produce the evolving state stream (<code class="language-plaintext highlighter-rouge">messages</code>).</li>
+  <li>Derive read‑only slices or filtered views with pure operators / selectors.</li>
+</ol>
+
+<p>This mirrors the essence of Redux / Elm, but stays 100% RxJS.</p>
+
+<h2 id="original-classic-implementation">Original (classic) implementation</h2>
+
+<p>Simplified from the example you provided (legacy RxJS style):</p>
+
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="p">@</span><span class="nd">Injectable</span><span class="p">()</span>
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">MessagesService</span> <span class="p">{</span>
+  <span class="nx">newMessages</span> <span class="o">=</span> <span class="k">new</span> <span class="nx">Subject</span><span class="o">&lt;</span><span class="nx">Message</span><span class="o">&gt;</span><span class="p">();</span>            <span class="c1">// emits each new message once</span>
+  <span class="nx">updates</span> <span class="o">=</span> <span class="k">new</span> <span class="nx">Subject</span><span class="o">&lt;</span><span class="p">(</span><span class="nx">msgs</span><span class="p">:</span> <span class="nx">Message</span><span class="p">[])</span> <span class="o">=&gt;</span> <span class="nx">Message</span><span class="p">[]</span><span class="o">&gt;</span><span class="p">();</span>
+
+  <span class="c1">// action streams</span>
+  <span class="nx">create</span> <span class="o">=</span> <span class="k">new</span> <span class="nx">Subject</span><span class="o">&lt;</span><span class="nx">Message</span><span class="o">&gt;</span><span class="p">();</span>
+  <span class="nx">markThreadAsRead</span> <span class="o">=</span> <span class="k">new</span> <span class="nx">Subject</span><span class="o">&lt;</span><span class="nx">Thread</span><span class="o">&gt;</span><span class="p">();</span>
+
+  <span class="c1">// accumulated state</span>
+  <span class="nl">messages</span><span class="p">:</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="nx">Message</span><span class="p">[]</span><span class="o">&gt;</span> <span class="o">=</span> <span class="k">this</span><span class="p">.</span><span class="nx">updates</span><span class="p">.</span><span class="nf">pipe</span><span class="p">(</span>
+    <span class="nf">scan</span><span class="p">((</span><span class="nx">acc</span><span class="p">,</span> <span class="nx">op</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nf">op</span><span class="p">(</span><span class="nx">acc</span><span class="p">),</span> <span class="p">[]</span> <span class="kd">as </span><span class="nx">Message</span><span class="p">[]),</span>
+    <span class="nf">shareReplay</span><span class="p">({</span> <span class="na">bufferSize</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="na">refCount</span><span class="p">:</span> <span class="kc">true</span> <span class="p">})</span>
+  <span class="p">);</span>
+
+  <span class="nf">constructor</span><span class="p">()</span> <span class="p">{</span>
+    <span class="c1">// map each created message to an operation</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">create</span><span class="p">.</span><span class="nf">pipe</span><span class="p">(</span>
+      <span class="nf">map</span><span class="p">(</span><span class="nx">message</span> <span class="o">=&gt;</span> <span class="p">(</span><span class="nx">msgs</span><span class="p">:</span> <span class="nx">Message</span><span class="p">[])</span> <span class="o">=&gt;</span> <span class="p">[...</span><span class="nx">msgs</span><span class="p">,</span> <span class="nx">message</span><span class="p">])</span>
+    <span class="p">).</span><span class="nf">subscribe</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">updates</span><span class="p">);</span>
+
+    <span class="c1">// newMessages feeds create</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">newMessages</span><span class="p">.</span><span class="nf">subscribe</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">create</span><span class="p">);</span>
+
+    <span class="c1">// mark all messages in a thread as read</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">markThreadAsRead</span><span class="p">.</span><span class="nf">pipe</span><span class="p">(</span>
+      <span class="nf">map</span><span class="p">(</span><span class="nx">thread</span> <span class="o">=&gt;</span> <span class="p">(</span><span class="nx">msgs</span><span class="p">:</span> <span class="nx">Message</span><span class="p">[])</span> <span class="o">=&gt;</span> <span class="nx">msgs</span><span class="p">.</span><span class="nf">map</span><span class="p">(</span><span class="nx">m</span> <span class="o">=&gt;</span> <span class="p">(</span>
+        <span class="nx">m</span><span class="p">.</span><span class="nx">thread</span><span class="p">.</span><span class="nx">id</span> <span class="o">===</span> <span class="nx">thread</span><span class="p">.</span><span class="nx">id</span> <span class="p">?</span> <span class="p">{</span> <span class="p">...</span><span class="nx">m</span><span class="p">,</span> <span class="na">isRead</span><span class="p">:</span> <span class="kc">true</span> <span class="p">}</span> <span class="p">:</span> <span class="nx">m</span>
+      <span class="p">)))</span>
+    <span class="p">).</span><span class="nf">subscribe</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">updates</span><span class="p">);</span>
+  <span class="p">}</span>
+
+  <span class="nf">addMessage</span><span class="p">(</span><span class="nx">message</span><span class="p">:</span> <span class="nx">Message</span><span class="p">)</span> <span class="p">{</span> <span class="k">this</span><span class="p">.</span><span class="nx">newMessages</span><span class="p">.</span><span class="nf">next</span><span class="p">(</span><span class="nx">message</span><span class="p">);</span> <span class="p">}</span>
+
+  <span class="nf">messagesForThreadUser</span><span class="p">(</span><span class="nx">thread</span><span class="p">:</span> <span class="nx">Thread</span><span class="p">,</span> <span class="nx">user</span><span class="p">:</span> <span class="nx">User</span><span class="p">):</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="nx">Message</span><span class="o">&gt;</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="k">this</span><span class="p">.</span><span class="nx">newMessages</span><span class="p">.</span><span class="nf">pipe</span><span class="p">(</span>
+      <span class="nf">filter</span><span class="p">(</span><span class="nx">m</span> <span class="o">=&gt;</span> <span class="nx">m</span><span class="p">.</span><span class="nx">thread</span><span class="p">.</span><span class="nx">id</span> <span class="o">===</span> <span class="nx">thread</span><span class="p">.</span><span class="nx">id</span> <span class="o">&amp;&amp;</span> <span class="nx">m</span><span class="p">.</span><span class="nx">author</span><span class="p">.</span><span class="nx">id</span> <span class="o">!==</span> <span class="nx">user</span><span class="p">.</span><span class="nx">id</span><span class="p">)</span>
+    <span class="p">);</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+
+<p>Key aspects:</p>
+<ul>
+  <li><code class="language-plaintext highlighter-rouge">updates</code> is the single point where mutations are described.</li>
+  <li><code class="language-plaintext highlighter-rouge">scan</code> materializes the canonical state sequence.</li>
+  <li>Each action stream (<code class="language-plaintext highlighter-rouge">create</code>, <code class="language-plaintext highlighter-rouge">markThreadAsRead</code>) is converted into a pure <em>operation</em>.</li>
+</ul>
+
+<h2 id="why-not-push-partial-arrays-directly">Why not push partial arrays directly?</h2>
+
+<p>Pushing raw mutated arrays encourages scattered mutation logic. By centralizing changes as pure functions:</p>
+<ul>
+  <li>Ordering is explicit (FIFO in stream order).</li>
+  <li>Time travel / replay is trivial (re-run the operations).</li>
+  <li>Testing is easy: feed operations into <code class="language-plaintext highlighter-rouge">scan</code> manually.</li>
+</ul>
+
+<h2 id="designing-operations">Designing operations</h2>
+
+<p>Keep operations pure. Return new arrays / objects (<code class="language-plaintext highlighter-rouge">{ ...m }</code>). Avoid in‑place mutation unless you control all consumers and performance is critical.</p>
+
+<p>Bad (mutable):</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nf">map</span><span class="p">(</span><span class="nx">thread</span> <span class="o">=&gt;</span> <span class="p">(</span><span class="nx">msgs</span><span class="p">:</span> <span class="nx">Message</span><span class="p">[])</span> <span class="o">=&gt;</span> <span class="p">{</span>
+  <span class="nx">msgs</span><span class="p">.</span><span class="nf">forEach</span><span class="p">(</span><span class="nx">m</span> <span class="o">=&gt;</span> <span class="p">{</span> <span class="k">if </span><span class="p">(</span><span class="nx">m</span><span class="p">.</span><span class="nx">thread</span><span class="p">.</span><span class="nx">id</span> <span class="o">===</span> <span class="nx">thread</span><span class="p">.</span><span class="nx">id</span><span class="p">)</span> <span class="nx">m</span><span class="p">.</span><span class="nx">isRead</span> <span class="o">=</span> <span class="kc">true</span><span class="p">;</span> <span class="p">});</span>
+  <span class="k">return</span> <span class="nx">msgs</span><span class="p">;</span> <span class="c1">// mutated in place</span>
+<span class="p">});</span>
+</code></pre></div></div>
+<p>Better (immutable):</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nf">map</span><span class="p">(</span><span class="nx">thread</span> <span class="o">=&gt;</span> <span class="p">(</span><span class="nx">msgs</span><span class="p">:</span> <span class="nx">Message</span><span class="p">[])</span> <span class="o">=&gt;</span> <span class="nx">msgs</span><span class="p">.</span><span class="nf">map</span><span class="p">(</span><span class="nx">m</span> <span class="o">=&gt;</span>
+  <span class="nx">m</span><span class="p">.</span><span class="nx">thread</span><span class="p">.</span><span class="nx">id</span> <span class="o">===</span> <span class="nx">thread</span><span class="p">.</span><span class="nx">id</span> <span class="p">?</span> <span class="p">{</span> <span class="p">...</span><span class="nx">m</span><span class="p">,</span> <span class="na">isRead</span><span class="p">:</span> <span class="kc">true</span> <span class="p">}</span> <span class="p">:</span> <span class="nx">m</span>
+<span class="p">));</span>
+</code></pre></div></div>
+
+<h2 id="modern-refinements-angular-16--rxjs-7">Modern refinements (Angular 16+ / RxJS 7+)</h2>
+
+<ol>
+  <li>Use <code class="language-plaintext highlighter-rouge">signalFromObservable</code> (or <code class="language-plaintext highlighter-rouge">fromObservable</code>) + computed signals if you want push -&gt; template binding with minimal overhead.</li>
+  <li>Co-locate <strong>action creators</strong> for clarity.</li>
+  <li>Use <code class="language-plaintext highlighter-rouge">exhaustMap</code>, <code class="language-plaintext highlighter-rouge">switchMap</code>, etc. upstream when loading remote data before turning results into operations.</li>
+</ol>
+
+<h3 id="with-a-behaviorsubject-for-simpler-imperative-reads">With a BehaviorSubject for simpler imperative reads</h3>
+
+<p>If you occasionally need synchronous access (e.g. <code class="language-plaintext highlighter-rouge">getSnapshot()</code>), pair the stream with a <code class="language-plaintext highlighter-rouge">BehaviorSubject</code> sink:</p>
+
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">private</span> <span class="nx">_messages$</span> <span class="o">=</span> <span class="k">new</span> <span class="nx">BehaviorSubject</span><span class="o">&lt;</span><span class="nx">Message</span><span class="p">[]</span><span class="o">&gt;</span><span class="p">([]);</span>
+<span class="nx">messages$</span> <span class="o">=</span> <span class="k">this</span><span class="p">.</span><span class="nx">_messages$</span><span class="p">.</span><span class="nf">asObservable</span><span class="p">();</span>
+
+<span class="nf">constructor</span><span class="p">()</span> <span class="p">{</span>
+  <span class="k">this</span><span class="p">.</span><span class="nx">updates</span><span class="p">.</span><span class="nf">pipe</span><span class="p">(</span>
+    <span class="nf">scan</span><span class="p">((</span><span class="nx">acc</span><span class="p">,</span> <span class="nx">op</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nf">op</span><span class="p">(</span><span class="nx">acc</span><span class="p">),</span> <span class="p">[]</span> <span class="kd">as </span><span class="nx">Message</span><span class="p">[])</span>
+  <span class="p">).</span><span class="nf">subscribe</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">_messages$</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="nf">getSnapshot</span><span class="p">():</span> <span class="nx">Message</span><span class="p">[]</span> <span class="p">{</span> <span class="k">return</span> <span class="k">this</span><span class="p">.</span><span class="nx">_messages$</span><span class="p">.</span><span class="nx">value</span><span class="p">;</span> <span class="p">}</span>
+</code></pre></div></div>
+
+<h3 id="integrating-with-signals">Integrating with Signals</h3>
+
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">import</span> <span class="p">{</span> <span class="nx">fromObservable</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/core/rxjs-interop</span><span class="dl">'</span><span class="p">;</span>
+<span class="nx">messagesSignal</span> <span class="o">=</span> <span class="nf">fromObservable</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">messages$</span><span class="p">,</span> <span class="p">{</span> <span class="na">initialValue</span><span class="p">:</span> <span class="p">[]</span> <span class="p">});</span>
+
+<span class="nx">totalUnread</span> <span class="o">=</span> <span class="nf">computed</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="k">this</span><span class="p">.</span><span class="nf">messagesSignal</span><span class="p">().</span><span class="nf">filter</span><span class="p">(</span><span class="nx">m</span> <span class="o">=&gt;</span> <span class="o">!</span><span class="nx">m</span><span class="p">.</span><span class="nx">isRead</span><span class="p">).</span><span class="nx">length</span><span class="p">);</span>
+</code></pre></div></div>
+
+<p>Signals become a <em>view layer lens</em> over the RxJS state engine.</p>
+
+<h2 id="adding-new-actions">Adding new actions</h2>
+
+<p>Pattern for a new action (e.g. delete a message):</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">delete</span> <span class="o">=</span> <span class="k">new</span> <span class="nx">Subject</span><span class="o">&lt;</span><span class="kr">string</span><span class="o">&gt;</span><span class="p">();</span> <span class="c1">// message id</span>
+
+<span class="k">this</span><span class="p">.</span><span class="k">delete</span><span class="p">.</span><span class="nf">pipe</span><span class="p">(</span>
+  <span class="nf">map</span><span class="p">(</span><span class="nx">id</span> <span class="o">=&gt;</span> <span class="p">(</span><span class="nx">msgs</span><span class="p">:</span> <span class="nx">Message</span><span class="p">[])</span> <span class="o">=&gt;</span> <span class="nx">msgs</span><span class="p">.</span><span class="nf">filter</span><span class="p">(</span><span class="nx">m</span> <span class="o">=&gt;</span> <span class="nx">m</span><span class="p">.</span><span class="nx">id</span> <span class="o">!==</span> <span class="nx">id</span><span class="p">))</span>
+<span class="p">).</span><span class="nf">subscribe</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">updates</span><span class="p">);</span>
+</code></pre></div></div>
+<p>No changes elsewhere—scales linearly.</p>
+
+<h2 id="error-handling">Error handling</h2>
+
+<p>Actions that involve HTTP:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nx">loadThread</span> <span class="o">=</span> <span class="k">new</span> <span class="nx">Subject</span><span class="o">&lt;</span><span class="kr">string</span><span class="o">&gt;</span><span class="p">();</span>
+
+<span class="k">this</span><span class="p">.</span><span class="nx">loadThread</span><span class="p">.</span><span class="nf">pipe</span><span class="p">(</span>
+  <span class="nf">switchMap</span><span class="p">(</span><span class="nx">threadId</span> <span class="o">=&gt;</span> <span class="k">this</span><span class="p">.</span><span class="nx">api</span><span class="p">.</span><span class="nf">fetchThread</span><span class="p">(</span><span class="nx">threadId</span><span class="p">).</span><span class="nf">pipe</span><span class="p">(</span>
+    <span class="nf">map</span><span class="p">(</span><span class="nx">messages</span> <span class="o">=&gt;</span> <span class="p">(</span><span class="nx">state</span><span class="p">:</span> <span class="nx">Message</span><span class="p">[])</span> <span class="o">=&gt;</span> <span class="nf">mergeThread</span><span class="p">(</span><span class="nx">state</span><span class="p">,</span> <span class="nx">threadId</span><span class="p">,</span> <span class="nx">messages</span><span class="p">)),</span>
+    <span class="nf">catchError</span><span class="p">(</span><span class="nx">err</span> <span class="o">=&gt;</span> <span class="k">of</span><span class="p">((</span><span class="nx">state</span><span class="p">:</span> <span class="nx">Message</span><span class="p">[])</span> <span class="o">=&gt;</span> <span class="nx">state</span><span class="p">))</span> <span class="c1">// noop op on error</span>
+  <span class="p">))</span>
+<span class="p">).</span><span class="nf">subscribe</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">updates</span><span class="p">);</span>
+</code></pre></div></div>
+<p>Return a no‑op operation on error so the <code class="language-plaintext highlighter-rouge">scan</code> chain never breaks.</p>
+
+<h2 id="testing">Testing</h2>
+
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nf">it</span><span class="p">(</span><span class="dl">'</span><span class="s1">accumulates messages</span><span class="dl">'</span><span class="p">,</span> <span class="p">()</span> <span class="o">=&gt;</span> <span class="p">{</span>
+  <span class="kd">const</span> <span class="nx">ops</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">(</span><span class="na">s</span><span class="p">:</span> <span class="nx">Message</span><span class="p">[])</span> <span class="o">=&gt;</span> <span class="p">[...</span><span class="nx">s</span><span class="p">,</span> <span class="p">{</span> <span class="na">id</span><span class="p">:</span> <span class="dl">'</span><span class="s1">1</span><span class="dl">'</span><span class="p">,</span> <span class="na">text</span><span class="p">:</span> <span class="dl">'</span><span class="s1">A</span><span class="dl">'</span> <span class="p">}</span> <span class="kd">as </span><span class="nx">Message</span><span class="p">],</span>
+    <span class="p">(</span><span class="na">s</span><span class="p">:</span> <span class="nx">Message</span><span class="p">[])</span> <span class="o">=&gt;</span> <span class="p">[...</span><span class="nx">s</span><span class="p">,</span> <span class="p">{</span> <span class="na">id</span><span class="p">:</span> <span class="dl">'</span><span class="s1">2</span><span class="dl">'</span><span class="p">,</span> <span class="na">text</span><span class="p">:</span> <span class="dl">'</span><span class="s1">B</span><span class="dl">'</span> <span class="p">}</span> <span class="kd">as </span><span class="nx">Message</span><span class="p">]</span>
+  <span class="p">];</span>
+
+  <span class="kd">const</span> <span class="nx">result</span> <span class="o">=</span> <span class="nx">ops</span><span class="p">.</span><span class="nf">reduce</span><span class="p">((</span><span class="nx">acc</span><span class="p">,</span> <span class="nx">op</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nf">op</span><span class="p">(</span><span class="nx">acc</span><span class="p">),</span> <span class="p">[]</span> <span class="kd">as </span><span class="nx">Message</span><span class="p">[]);</span>
+  <span class="nf">expect</span><span class="p">(</span><span class="nx">result</span><span class="p">.</span><span class="nf">map</span><span class="p">(</span><span class="nx">m</span> <span class="o">=&gt;</span> <span class="nx">m</span><span class="p">.</span><span class="nx">id</span><span class="p">)).</span><span class="nf">toEqual</span><span class="p">([</span><span class="dl">'</span><span class="s1">1</span><span class="dl">'</span><span class="p">,</span><span class="dl">'</span><span class="s1">2</span><span class="dl">'</span><span class="p">]);</span>
+<span class="p">});</span>
+</code></pre></div></div>
+<p>Pure operations = trivial unit tests.</p>
+
+<h2 id="comparison-with-state-libraries">Comparison with state libraries</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Aspect</th>
+      <th>scan + ops</th>
+      <th>NgRx</th>
+      <th>Signals only</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Boilerplate</td>
+      <td>Low</td>
+      <td>Medium/High</td>
+      <td>Low</td>
+    </tr>
+    <tr>
+      <td>Tooling (DevTools)</td>
+      <td>Manual</td>
+      <td>Rich</td>
+      <td>Emerging</td>
+    </tr>
+    <tr>
+      <td>Time travel</td>
+      <td>Manual replay</td>
+      <td>Built-in</td>
+      <td>Manual</td>
+    </tr>
+    <tr>
+      <td>Ecosystem</td>
+      <td>Generic RxJS</td>
+      <td>Large</td>
+      <td>Growing</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Use this pattern when:</p>
+<ul>
+  <li>You want minimal dependencies.</li>
+  <li>State shape is modest / medium complexity.</li>
+  <li>You value explicit transformation history.</li>
+</ul>
+
+<p>Consider NgRx / NGXS / Akita when:</p>
+<ul>
+  <li>You need structured devtools, entity adapters, effects layers.</li>
+  <li>Team familiarity is high and consistency matters across large codebases.</li>
+</ul>
+
+<h2 id="common-pitfalls">Common pitfalls</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Pitfall</th>
+      <th>Fix</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Mutating existing objects</td>
+      <td>Return new copies (<code class="language-plaintext highlighter-rouge">{ ...obj }</code>).</td>
+    </tr>
+    <tr>
+      <td>Multiple unrelated update subjects</td>
+      <td>Single <code class="language-plaintext highlighter-rouge">updates</code> funnel; derive specializations via operators.</td>
+    </tr>
+    <tr>
+      <td>Leaking subscriptions</td>
+      <td>Centralize <code class="language-plaintext highlighter-rouge">.subscribe</code> in the service; expose cold observables outward.</td>
+    </tr>
+    <tr>
+      <td>Overusing subjects for reads</td>
+      <td>Expose <code class="language-plaintext highlighter-rouge">Observable</code> only; keep <code class="language-plaintext highlighter-rouge">Subject</code> private.</td>
+    </tr>
+    <tr>
+      <td>Mixing concerns (business logic in components)</td>
+      <td>Push logic into operation creators in services.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="migration-checklist">Migration checklist</h2>
+
+<ol>
+  <li>Identify current imperative mutations.</li>
+  <li>Wrap each mutation as <code class="language-plaintext highlighter-rouge">(state) =&gt; newState</code>.</li>
+  <li>Introduce a single <code class="language-plaintext highlighter-rouge">updates</code> subject.</li>
+  <li>Replace direct writes with <code class="language-plaintext highlighter-rouge">updates.next(op)</code>.</li>
+  <li>Add <code class="language-plaintext highlighter-rouge">scan + shareReplay</code> to derive canonical state.</li>
+  <li>Add selectors (pure operators / signals) for UI.</li>
+  <li>Remove obsolete local caches.</li>
+</ol>
+
+<h2 id="summary">Summary</h2>
+
+<p>The operations + <code class="language-plaintext highlighter-rouge">scan</code> pattern gives you:</p>
+<ul>
+  <li>Deterministic, replayable state evolution.</li>
+  <li>Isolation of side effects before pure accumulation.</li>
+  <li>Simple extension via new action streams.</li>
+  <li>Easy interop with Signals or any other layer.</li>
+</ul>
+
+<p>Start small: wrap one stateful service this way, extract pure operations, then layer derivations. You gain discipline and observability without committing to a full framework.</p>]]></content><author><name></name></author><category term="angular" /><category term="rxjs" /><category term="architecture" /><category term="angular" /><category term="rxjs" /><category term="state" /><category term="scan" /><category term="architecture" /><category term="streams" /><summary type="html"><![CDATA[How to manage state reactively in Angular using an operations stream + scan pattern (Redux-like) with RxJS.]]></summary></entry><entry><title type="html">How to implement your own Observable (mini Rx) in TypeScript</title><link href="http://localhost:4000/javascript/rxjs/architecture/2025/02/12/angular-custom-observable-implementation/" rel="alternate" type="text/html" title="How to implement your own Observable (mini Rx) in TypeScript" /><published>2025-02-12T00:00:00+01:00</published><updated>2025-02-12T00:00:00+01:00</updated><id>http://localhost:4000/javascript/rxjs/architecture/2025/02/12/angular-custom-observable-implementation</id><content type="html" xml:base="http://localhost:4000/javascript/rxjs/architecture/2025/02/12/angular-custom-observable-implementation/"><![CDATA[<p>Sometimes to really understand <strong>RxJS / Observables</strong>, it helps to build a micro implementation yourself. Below are the key concepts and a simple “mini Rx” code sample – not production ready, but great for learning.</p>
+
+<!--more-->
+
+<h2 id="foundation-push-vs-pull">Foundation: Push vs Pull</h2>
+
+<ul>
+  <li>Pull (iterators, functions): the consumer asks for the next value.</li>
+  <li>Push (Promise, Observable): the source pushes values whenever it wants.</li>
+  <li>Observable = many (0..n) next events + either complete or error.</li>
+</ul>
+
+<h2 id="interfaces-simplified">Interfaces (simplified)</h2>
+
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">export</span> <span class="kr">interface</span> <span class="nx">Observer</span><span class="o">&lt;</span><span class="nx">T</span><span class="o">&gt;</span> <span class="p">{</span>
+  <span class="nf">next</span><span class="p">(</span><span class="na">value</span><span class="p">:</span> <span class="nx">T</span><span class="p">):</span> <span class="k">void</span><span class="p">;</span>
+  <span class="nf">error</span><span class="p">(</span><span class="na">err</span><span class="p">:</span> <span class="kr">any</span><span class="p">):</span> <span class="k">void</span><span class="p">;</span>
+  <span class="nf">complete</span><span class="p">():</span> <span class="k">void</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="k">export</span> <span class="kd">type</span> <span class="nx">TeardownLogic</span> <span class="o">=</span> <span class="p">()</span> <span class="o">=&gt;</span> <span class="k">void</span><span class="p">;</span>
+
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">Subscription</span> <span class="p">{</span>
+  <span class="k">private</span> <span class="nx">closed</span> <span class="o">=</span> <span class="kc">false</span><span class="p">;</span>
+  <span class="nf">constructor</span><span class="p">(</span><span class="k">private</span> <span class="nx">teardown</span><span class="p">?:</span> <span class="nx">TeardownLogic</span><span class="p">)</span> <span class="p">{}</span>
+  <span class="nf">unsubscribe</span><span class="p">()</span> <span class="p">{</span>
+    <span class="k">if </span><span class="p">(</span><span class="o">!</span><span class="k">this</span><span class="p">.</span><span class="nx">closed</span><span class="p">)</span> <span class="p">{</span>
+      <span class="k">this</span><span class="p">.</span><span class="nx">closed</span> <span class="o">=</span> <span class="kc">true</span><span class="p">;</span>
+      <span class="k">try</span> <span class="p">{</span> <span class="k">this</span><span class="p">.</span><span class="nx">teardown</span> <span class="o">&amp;&amp;</span> <span class="k">this</span><span class="p">.</span><span class="nf">teardown</span><span class="p">();</span> <span class="p">}</span> <span class="k">catch</span> <span class="p">{}</span>
+    <span class="p">}</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+
+<h2 id="observable-class">Observable class</h2>
+
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">export</span> <span class="kd">class</span> <span class="nc">Observable</span><span class="o">&lt;</span><span class="nx">T</span><span class="o">&gt;</span> <span class="p">{</span>
+  <span class="nf">constructor</span><span class="p">(</span><span class="k">private</span> <span class="na">_subscribe</span><span class="p">:</span> <span class="p">(</span><span class="na">observer</span><span class="p">:</span> <span class="nx">Observer</span><span class="o">&lt;</span><span class="nx">T</span><span class="o">&gt;</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">TeardownLogic</span> <span class="o">|</span> <span class="k">void</span><span class="p">)</span> <span class="p">{}</span>
+
+  <span class="nf">subscribe</span><span class="p">(</span><span class="nx">next</span><span class="p">?:</span> <span class="p">(</span><span class="na">v</span><span class="p">:</span> <span class="nx">T</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="k">void</span><span class="p">,</span> <span class="nx">error</span><span class="p">?:</span> <span class="p">(</span><span class="na">e</span><span class="p">:</span> <span class="kr">any</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="k">void</span><span class="p">,</span> <span class="nx">complete</span><span class="p">?:</span> <span class="p">()</span> <span class="o">=&gt;</span> <span class="k">void</span><span class="p">):</span> <span class="nx">Subscription</span> <span class="p">{</span>
+    <span class="kd">const</span> <span class="na">safeObserver</span><span class="p">:</span> <span class="nx">Observer</span><span class="o">&lt;</span><span class="nx">T</span><span class="o">&gt;</span> <span class="o">=</span> <span class="p">{</span>
+      <span class="na">next</span><span class="p">:</span> <span class="nx">next</span> <span class="o">||</span> <span class="p">(()</span> <span class="o">=&gt;</span> <span class="p">{}),</span>
+      <span class="na">error</span><span class="p">:</span> <span class="nx">error</span> <span class="o">||</span> <span class="p">(()</span> <span class="o">=&gt;</span> <span class="p">{}),</span>
+      <span class="na">complete</span><span class="p">:</span> <span class="nx">complete</span> <span class="o">||</span> <span class="p">(()</span> <span class="o">=&gt;</span> <span class="p">{})</span>
+    <span class="p">};</span>
+
+    <span class="kd">let</span> <span class="na">teardown</span><span class="p">:</span> <span class="nx">TeardownLogic</span> <span class="o">|</span> <span class="k">void</span><span class="p">;</span>
+    <span class="k">try</span> <span class="p">{</span>
+      <span class="nx">teardown</span> <span class="o">=</span> <span class="k">this</span><span class="p">.</span><span class="nf">_subscribe</span><span class="p">(</span><span class="nx">safeObserver</span><span class="p">);</span>
+    <span class="p">}</span> <span class="k">catch </span><span class="p">(</span><span class="nx">e</span><span class="p">)</span> <span class="p">{</span>
+      <span class="nx">safeObserver</span><span class="p">.</span><span class="nf">error</span><span class="p">(</span><span class="nx">e</span><span class="p">);</span>
+      <span class="k">return</span> <span class="k">new</span> <span class="nc">Subscription</span><span class="p">();</span>
+    <span class="p">}</span>
+    <span class="k">return</span> <span class="k">new</span> <span class="nc">Subscription</span><span class="p">(</span><span class="k">typeof</span> <span class="nx">teardown</span> <span class="o">===</span> <span class="dl">'</span><span class="s1">function</span><span class="dl">'</span> <span class="p">?</span> <span class="nx">teardown</span> <span class="p">:</span> <span class="kc">undefined</span><span class="p">);</span>
+  <span class="p">}</span>
+
+  <span class="c1">// Straightforward map operator</span>
+  <span class="nx">map</span><span class="o">&lt;</span><span class="nx">R</span><span class="o">&gt;</span><span class="p">(</span><span class="na">project</span><span class="p">:</span> <span class="p">(</span><span class="na">value</span><span class="p">:</span> <span class="nx">T</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">R</span><span class="p">):</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="nx">R</span><span class="o">&gt;</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="k">new</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="nx">R</span><span class="o">&gt;</span><span class="p">(</span><span class="nx">observer</span> <span class="o">=&gt;</span> <span class="p">{</span>
+      <span class="kd">const</span> <span class="nx">sub</span> <span class="o">=</span> <span class="k">this</span><span class="p">.</span><span class="nf">subscribe</span><span class="p">(</span>
+        <span class="nx">v</span> <span class="o">=&gt;</span> <span class="p">{</span>
+          <span class="kd">let</span> <span class="na">mapped</span><span class="p">:</span> <span class="nx">R</span><span class="p">;</span>
+          <span class="k">try</span> <span class="p">{</span> <span class="nx">mapped</span> <span class="o">=</span> <span class="nf">project</span><span class="p">(</span><span class="nx">v</span><span class="p">);</span> <span class="p">}</span> <span class="k">catch </span><span class="p">(</span><span class="nx">e</span><span class="p">)</span> <span class="p">{</span> <span class="nx">observer</span><span class="p">.</span><span class="nf">error</span><span class="p">(</span><span class="nx">e</span><span class="p">);</span> <span class="k">return</span><span class="p">;</span> <span class="p">}</span>
+          <span class="nx">observer</span><span class="p">.</span><span class="nf">next</span><span class="p">(</span><span class="nx">mapped</span><span class="p">);</span>
+        <span class="p">},</span>
+        <span class="nx">e</span> <span class="o">=&gt;</span> <span class="nx">observer</span><span class="p">.</span><span class="nf">error</span><span class="p">(</span><span class="nx">e</span><span class="p">),</span>
+        <span class="p">()</span> <span class="o">=&gt;</span> <span class="nx">observer</span><span class="p">.</span><span class="nf">complete</span><span class="p">()</span>
+      <span class="p">);</span>
+      <span class="k">return </span><span class="p">()</span> <span class="o">=&gt;</span> <span class="nx">sub</span><span class="p">.</span><span class="nf">unsubscribe</span><span class="p">();</span>
+    <span class="p">});</span>
+  <span class="p">}</span>
+
+  <span class="c1">// Simple pipe (illustrative, not feature complete)</span>
+  <span class="nx">pipe</span><span class="o">&lt;</span><span class="nx">R</span><span class="o">&gt;</span><span class="p">(...</span><span class="na">ops</span><span class="p">:</span> <span class="nb">Array</span><span class="o">&lt;</span><span class="p">(</span><span class="na">src</span><span class="p">:</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="kr">any</span><span class="o">&gt;</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="kr">any</span><span class="o">&gt;&gt;</span><span class="p">):</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="nx">R</span><span class="o">&gt;</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="nx">ops</span><span class="p">.</span><span class="nf">reduce</span><span class="p">((</span><span class="nx">acc</span><span class="p">,</span> <span class="nx">op</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nf">op</span><span class="p">(</span><span class="nx">acc</span><span class="p">),</span> <span class="k">this</span><span class="p">)</span> <span class="kd">as </span><span class="nx">Observable</span><span class="o">&lt;</span><span class="nx">R</span><span class="o">&gt;</span><span class="p">;</span>
+  <span class="p">}</span>
+
+  <span class="c1">// Static helpers</span>
+  <span class="k">static</span> <span class="k">of</span><span class="o">&lt;</span><span class="nx">T</span><span class="o">&gt;</span><span class="p">(...</span><span class="na">values</span><span class="p">:</span> <span class="nx">T</span><span class="p">[]):</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="nx">T</span><span class="o">&gt;</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="k">new</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="nx">T</span><span class="o">&gt;</span><span class="p">(</span><span class="nx">observer</span> <span class="o">=&gt;</span> <span class="p">{</span>
+      <span class="k">for </span><span class="p">(</span><span class="kd">const</span> <span class="nx">v</span> <span class="k">of</span> <span class="nx">values</span><span class="p">)</span> <span class="nx">observer</span><span class="p">.</span><span class="nf">next</span><span class="p">(</span><span class="nx">v</span><span class="p">);</span>
+      <span class="nx">observer</span><span class="p">.</span><span class="nf">complete</span><span class="p">();</span>
+    <span class="p">});</span>
+  <span class="p">}</span>
+
+  <span class="k">static</span> <span class="nx">fromEvent</span><span class="o">&lt;</span><span class="nx">T</span> <span class="o">=</span> <span class="kr">any</span><span class="o">&gt;</span><span class="p">(</span><span class="na">target</span><span class="p">:</span> <span class="nx">EventTarget</span><span class="p">,</span> <span class="na">eventName</span><span class="p">:</span> <span class="kr">string</span><span class="p">):</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="nx">T</span><span class="o">&gt;</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="k">new</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="nx">T</span><span class="o">&gt;</span><span class="p">(</span><span class="nx">observer</span> <span class="o">=&gt;</span> <span class="p">{</span>
+      <span class="kd">const</span> <span class="nx">handler</span> <span class="o">=</span> <span class="p">(</span><span class="na">ev</span><span class="p">:</span> <span class="kr">any</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">observer</span><span class="p">.</span><span class="nf">next</span><span class="p">(</span><span class="nx">ev</span><span class="p">);</span>
+      <span class="nx">target</span><span class="p">.</span><span class="nf">addEventListener</span><span class="p">(</span><span class="nx">eventName</span><span class="p">,</span> <span class="nx">handler</span><span class="p">);</span>
+      <span class="k">return </span><span class="p">()</span> <span class="o">=&gt;</span> <span class="nx">target</span><span class="p">.</span><span class="nf">removeEventListener</span><span class="p">(</span><span class="nx">eventName</span><span class="p">,</span> <span class="nx">handler</span><span class="p">);</span>
+    <span class="p">});</span>
+  <span class="p">}</span>
+
+  <span class="k">static</span> <span class="nf">interval</span><span class="p">(</span><span class="na">ms</span><span class="p">:</span> <span class="kr">number</span><span class="p">):</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="kr">number</span><span class="o">&gt;</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="k">new</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="kr">number</span><span class="o">&gt;</span><span class="p">(</span><span class="nx">observer</span> <span class="o">=&gt;</span> <span class="p">{</span>
+      <span class="kd">let</span> <span class="nx">i</span> <span class="o">=</span> <span class="mi">0</span><span class="p">;</span>
+      <span class="kd">const</span> <span class="nx">id</span> <span class="o">=</span> <span class="nf">setInterval</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="nx">observer</span><span class="p">.</span><span class="nf">next</span><span class="p">(</span><span class="nx">i</span><span class="o">++</span><span class="p">),</span> <span class="nx">ms</span><span class="p">);</span>
+      <span class="k">return </span><span class="p">()</span> <span class="o">=&gt;</span> <span class="nf">clearInterval</span><span class="p">(</span><span class="nx">id</span><span class="p">);</span>
+    <span class="p">});</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+
+<h2 id="usage">Usage</h2>
+
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1">// 1. Finite values</span>
+<span class="nx">Observable</span><span class="p">.</span><span class="k">of</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+  <span class="p">.</span><span class="nf">map</span><span class="p">(</span><span class="nx">x</span> <span class="o">=&gt;</span> <span class="nx">x</span> <span class="o">*</span> <span class="mi">10</span><span class="p">)</span>
+  <span class="p">.</span><span class="nf">subscribe</span><span class="p">(</span><span class="nx">v</span> <span class="o">=&gt;</span> <span class="nx">console</span><span class="p">.</span><span class="nf">log</span><span class="p">(</span><span class="dl">'</span><span class="s1">of =&gt;</span><span class="dl">'</span><span class="p">,</span> <span class="nx">v</span><span class="p">),</span> <span class="kc">undefined</span><span class="p">,</span> <span class="p">()</span> <span class="o">=&gt;</span> <span class="nx">console</span><span class="p">.</span><span class="nf">log</span><span class="p">(</span><span class="dl">'</span><span class="s1">complete of</span><span class="dl">'</span><span class="p">));</span>
+
+<span class="c1">// 2. DOM events</span>
+<span class="kd">const</span> <span class="nx">clicks$</span> <span class="o">=</span> <span class="nx">Observable</span><span class="p">.</span><span class="nx">fromEvent</span><span class="o">&lt;</span><span class="nx">MouseEvent</span><span class="o">&gt;</span><span class="p">(</span><span class="nb">document</span><span class="p">,</span> <span class="dl">'</span><span class="s1">click</span><span class="dl">'</span><span class="p">)</span>
+  <span class="p">.</span><span class="nf">map</span><span class="p">(</span><span class="nx">ev</span> <span class="o">=&gt;</span> <span class="p">({</span> <span class="na">x</span><span class="p">:</span> <span class="nx">ev</span><span class="p">.</span><span class="nx">clientX</span><span class="p">,</span> <span class="na">y</span><span class="p">:</span> <span class="nx">ev</span><span class="p">.</span><span class="nx">clientY</span> <span class="p">}));</span>
+
+<span class="kd">const</span> <span class="nx">clickSub</span> <span class="o">=</span> <span class="nx">clicks$</span><span class="p">.</span><span class="nf">subscribe</span><span class="p">(</span><span class="nx">pos</span> <span class="o">=&gt;</span> <span class="nx">console</span><span class="p">.</span><span class="nf">log</span><span class="p">(</span><span class="dl">'</span><span class="s1">click at</span><span class="dl">'</span><span class="p">,</span> <span class="nx">pos</span><span class="p">));</span>
+<span class="c1">// later: clickSub.unsubscribe();</span>
+
+<span class="c1">// 3. Interval + transformations</span>
+<span class="kd">const</span> <span class="nx">ticker$</span> <span class="o">=</span> <span class="nx">Observable</span><span class="p">.</span><span class="nf">interval</span><span class="p">(</span><span class="mi">500</span><span class="p">).</span><span class="nf">map</span><span class="p">(</span><span class="nx">i</span> <span class="o">=&gt;</span> <span class="nx">i</span> <span class="o">*</span> <span class="mi">2</span><span class="p">);</span>
+<span class="kd">const</span> <span class="nx">tickSub</span> <span class="o">=</span> <span class="nx">ticker$</span><span class="p">.</span><span class="nf">subscribe</span><span class="p">(</span><span class="nx">v</span> <span class="o">=&gt;</span> <span class="nx">console</span><span class="p">.</span><span class="nf">log</span><span class="p">(</span><span class="dl">'</span><span class="s1">tick</span><span class="dl">'</span><span class="p">,</span> <span class="nx">v</span><span class="p">));</span>
+<span class="nf">setTimeout</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="nx">tickSub</span><span class="p">.</span><span class="nf">unsubscribe</span><span class="p">(),</span> <span class="mi">2500</span><span class="p">);</span> <span class="c1">// unsubscribe after 2.5s</span>
+</code></pre></div></div>
+
+<h2 id="simple-operator-as-a-function-for-pipe">Simple operator as a function (for pipe)</h2>
+
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="kd">function</span> <span class="nf">filter</span><span class="o">&lt;</span><span class="nx">T</span><span class="o">&gt;</span><span class="p">(</span><span class="nx">pred</span><span class="p">:</span> <span class="p">(</span><span class="nx">v</span><span class="p">:</span> <span class="nx">T</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">boolean</span><span class="p">)</span> <span class="p">{</span>
+  <span class="k">return </span><span class="p">(</span><span class="nx">src</span><span class="p">:</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="nx">T</span><span class="o">&gt;</span><span class="p">):</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="nx">T</span><span class="o">&gt;</span> <span class="o">=&gt;</span> <span class="k">new</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="nx">T</span><span class="o">&gt;</span><span class="p">(</span><span class="nx">observer</span> <span class="o">=&gt;</span> <span class="p">{</span>
+    <span class="kd">const</span> <span class="nx">sub</span> <span class="o">=</span> <span class="nx">src</span><span class="p">.</span><span class="nf">subscribe</span><span class="p">(</span>
+      <span class="nx">v</span> <span class="o">=&gt;</span> <span class="p">{</span> <span class="k">if </span><span class="p">(</span><span class="nf">pred</span><span class="p">(</span><span class="nx">v</span><span class="p">))</span> <span class="nx">observer</span><span class="p">.</span><span class="nf">next</span><span class="p">(</span><span class="nx">v</span><span class="p">);</span> <span class="p">},</span>
+      <span class="nx">e</span> <span class="o">=&gt;</span> <span class="nx">observer</span><span class="p">.</span><span class="nf">error</span><span class="p">(</span><span class="nx">e</span><span class="p">),</span>
+      <span class="p">()</span> <span class="o">=&gt;</span> <span class="nx">observer</span><span class="p">.</span><span class="nf">complete</span><span class="p">()</span>
+    <span class="p">);</span>
+    <span class="k">return </span><span class="p">()</span> <span class="o">=&gt;</span> <span class="nx">sub</span><span class="p">.</span><span class="nf">unsubscribe</span><span class="p">();</span>
+  <span class="p">});</span>
+<span class="p">}</span>
+
+<span class="c1">// Pipe example</span>
+<span class="nx">Observable</span><span class="p">.</span><span class="nf">interval</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span>
+  <span class="p">.</span><span class="nf">pipe</span><span class="p">(</span>
+    <span class="nx">s</span> <span class="o">=&gt;</span> <span class="nx">s</span><span class="p">.</span><span class="nf">map</span><span class="p">(</span><span class="nx">x</span> <span class="o">=&gt;</span> <span class="nx">x</span> <span class="o">+</span> <span class="mi">1</span><span class="p">),</span>
+    <span class="nf">filter</span><span class="p">(</span><span class="nx">x</span> <span class="o">=&gt;</span> <span class="nx">x</span> <span class="o">%</span> <span class="mi">2</span> <span class="o">===</span> <span class="mi">0</span><span class="p">)</span>
+  <span class="p">)</span>
+  <span class="p">.</span><span class="nf">subscribe</span><span class="p">(</span><span class="nx">v</span> <span class="o">=&gt;</span> <span class="nx">console</span><span class="p">.</span><span class="nf">log</span><span class="p">(</span><span class="dl">'</span><span class="s1">even</span><span class="dl">'</span><span class="p">,</span> <span class="nx">v</span><span class="p">));</span>
+</code></pre></div></div>
+
+<h2 id="what-we-skipped-here">What we skipped here</h2>
+
+<ul>
+  <li>Backpressure, multicasting, schedulers.</li>
+  <li>Many safety guards (reentrancy, unsubscribing mid-next).</li>
+  <li>Full RxJS API (hundreds of operators, test scheduler, marble testing).</li>
+  <li>Higher‑order operator typing depth.</li>
+</ul>
+
+<p>Still enough to understand:</p>
+<ul>
+  <li>Why <code class="language-plaintext highlighter-rouge">subscribe</code> returns a <code class="language-plaintext highlighter-rouge">Subscription</code>.</li>
+  <li>How <code class="language-plaintext highlighter-rouge">teardown</code> executes on <code class="language-plaintext highlighter-rouge">unsubscribe()</code>.</li>
+  <li>That an operator is: create a new Observable, subscribe to the source, proxy/transform next/error/complete, provide cleanup.</li>
+</ul>
+
+<h2 id="minimal-mental-diagram">Minimal mental diagram</h2>
+
+<div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>(source) --next--&gt; [ operator ] --next--&gt; (final observer)
+                    | teardown |--&gt; unsubscribe chain
+</code></pre></div></div>
+
+<h2 id="comparison-to-rxjs">Comparison to RxJS</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Aspect</th>
+      <th>Mini</th>
+      <th>RxJS</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Operator support</td>
+      <td>Few</td>
+      <td>Huge ecosystem</td>
+    </tr>
+    <tr>
+      <td>Multicasting</td>
+      <td>Manual</td>
+      <td>Subject / share / connectable</td>
+    </tr>
+    <tr>
+      <td>Schedulers</td>
+      <td>None</td>
+      <td>Advanced</td>
+    </tr>
+    <tr>
+      <td>Time testing</td>
+      <td>Manual</td>
+      <td>Marble scheduler</td>
+    </tr>
+    <tr>
+      <td>Production stability</td>
+      <td>No</td>
+      <td>Yes</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Mini version = education, RxJS = production.</p>
+
+<h2 id="extensions-to-try-yourself">Extensions to try yourself</h2>
+
+<ol>
+  <li>Add <code class="language-plaintext highlighter-rouge">take(n)</code>.</li>
+  <li>Add <code class="language-plaintext highlighter-rouge">debounceTime(ms)</code> (setTimeout + reset).</li>
+  <li>Implement <code class="language-plaintext highlighter-rouge">Subject</code> (Observable + internal list of observers + <code class="language-plaintext highlighter-rouge">next</code>).</li>
+  <li>Implement a simple <code class="language-plaintext highlighter-rouge">merge</code> for two Observables.</li>
+  <li>Add a basic scheduler using <code class="language-plaintext highlighter-rouge">queueMicrotask</code>.</li>
+</ol>
+
+<h2 id="summary">Summary</h2>
+
+<p>Building a micro Observable teaches the essence of reactivity: composing sources, transforming streams, deterministic event propagation. Once you grasp this, the RxJS API becomes predictable—most operators are variations of “create new Observable, subscribe to source, transform signals, cleanup resources.”</p>]]></content><author><name></name></author><category term="javascript" /><category term="rxjs" /><category term="architecture" /><category term="rxjs" /><category term="observable" /><category term="reactive" /><category term="typescript" /><category term="angular" /><summary type="html"><![CDATA[Educational, minimalist Observable implementation in TypeScript: Observer, Subscription, teardown, map operator, fromEvent, interval.]]></summary></entry></feed>

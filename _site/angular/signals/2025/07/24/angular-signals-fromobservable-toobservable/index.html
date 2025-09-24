@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+<meta content='text/html; charset=utf-8' http-equiv='Content-Type'>
+<meta http-equiv='X-UA-Compatible' content='IE=edge'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=1.0'>
+
+
+<meta name="description" content="Introduction to Angular Signals and how to correctly bridge with RxJS using fromObservable and toObservable." />
+<meta property="og:description" content="Introduction to Angular Signals and how to correctly bridge with RxJS using fromObservable and toObservable." />
+
+<meta name="author" content="Dev Notes" />
+
+
+<meta property="og:title" content="Angular Signals: using fromObservable and toObservable – best practices" />
+<meta property="twitter:title" content="Angular Signals: using fromObservable and toObservable – best practices" />
+
+
+
+    <!-- Begin Jekyll SEO tag v2.8.0 -->
+<meta name="generator" content="Jekyll v4.4.1" />
+<meta property="og:title" content="Angular Signals: using fromObservable and toObservable – best practices" />
+<meta property="og:locale" content="en" />
+<meta name="description" content="Introduction to Angular Signals and how to correctly bridge with RxJS using fromObservable and toObservable." />
+<meta property="og:description" content="Introduction to Angular Signals and how to correctly bridge with RxJS using fromObservable and toObservable." />
+<link rel="canonical" href="http://localhost:4000/angular/signals/2025/07/24/angular-signals-fromobservable-toobservable/" />
+<meta property="og:url" content="http://localhost:4000/angular/signals/2025/07/24/angular-signals-fromobservable-toobservable/" />
+<meta property="og:site_name" content="Dev Notes" />
+<meta property="og:type" content="article" />
+<meta property="article:published_time" content="2025-07-24T00:00:00+02:00" />
+<meta name="twitter:card" content="summary" />
+<meta property="twitter:title" content="Angular Signals: using fromObservable and toObservable – best practices" />
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","dateModified":"2025-07-24T00:00:00+02:00","datePublished":"2025-07-24T00:00:00+02:00","description":"Introduction to Angular Signals and how to correctly bridge with RxJS using fromObservable and toObservable.","headline":"Angular Signals: using fromObservable and toObservable – best practices","mainEntityOfPage":{"@type":"WebPage","@id":"http://localhost:4000/angular/signals/2025/07/24/angular-signals-fromobservable-toobservable/"},"url":"http://localhost:4000/angular/signals/2025/07/24/angular-signals-fromobservable-toobservable/"}</script>
+<!-- End Jekyll SEO tag -->
+
+    
+    <title>Angular Signals: using fromObservable and toObservable – best practices&#32;&#45;&#32;Exploring the technologies that shape our digital future, one line of code at a time. A personal blog on tech, trends, and creation.&#32;&#45;&#32;Dev Notes</title>
+    
+
+    <link rel="stylesheet" type="text/css" href="/style.css"/>
+    <link rel="apple-touch-icon" sizes="57x57" href="/assets/image/favicon-57x57.png">
+    <link rel="apple-touch-icon" sizes="60x60" href="/assets/image/favicon-60x60.png">
+    <link rel="apple-touch-icon" sizes="72x72" href="/assets/image/favicon-72x72.png">
+    <link rel="apple-touch-icon" sizes="76x76" href="/assets/image/favicon-76x76.png">
+    <link rel="apple-touch-icon" sizes="114x114" href="/assets/image/favicon-114x114.png">
+    <link rel="apple-touch-icon" sizes="120x120" href="/assets/image/favicon-120x120.png">
+    <link rel="apple-touch-icon" sizes="144x144" href="/assets/image/favicon-144x144.png">
+    <link rel="apple-touch-icon" sizes="152x152" href="/assets/image/favicon-152x152.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/image/favicon-180x180.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/assets/image/favicon-16x16.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/image/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="96x96" href="/assets/image/favicon-96x96.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/assets/image/favicon-192x192.png">
+    <link rel="shortcut icon" type="image/x-icon" href="/assets/image/favicon.ico">
+    <link rel="icon" type="image/x-icon" href="/assets/image/favicon.ico">
+    <meta name="msapplication-TileColor" content="#ffffff">
+    <meta name="msapplication-TileImage" content="/assets/image/favicon-144x144.png">
+    <meta name="msapplication-config" content="/assets/image/browserconfig.xml">
+    <meta name="theme-color" content="#ffffff">
+    <link rel="alternate" type="application/rss+xml" title="Dev Notes - Exploring the technologies that shape our digital future, one line of code at a time. A personal blog on tech, trends, and creation." href="/feed.xml"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fork-awesome@1.2.0/css/fork-awesome.min.css" integrity="sha256-XoaMnoYC5TH6/+ihMEnospgm0J1PM/nioxbOUdnM8HY=" crossorigin="anonymous" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="https://cdn.plyr.io/3.6.5/plyr.css" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/glightbox/dist/css/glightbox.min.css" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css" integrity="sha384-GvrOXuhMATgEsSwCs4smul74iXGOixntILdUW9XmUC6+HX0sLNAK3q71HotJqlAn" crossorigin="anonymous">
+    <link rel="stylesheet" type="text/css" href="https://unpkg.com/ress/dist/ress.min.css"/>
+  </head>
+
+  <body>
+    <div class="wrapper-masthead">
+      <div class="container">
+        <header class="masthead clearfix">
+          <a href="/" class="site-avatar"><img src="http://localhost:4000/assets/image/avatar.png" width="200" height="236" /></a>
+
+          <div class="site-info">
+            <h1 class="site-name"><a href="/">Dev Notes</a></h1>
+            <p class="site-description">Exploring the technologies that shape our digital future, one line of code at a time. A personal blog on tech, trends, and creation.</p>
+          </div>
+
+          <nav class="nav-menu">
+            
+  <a class="nav-menu-item" href="http://localhost:4000/">Blog</a>
+
+  <a class="nav-menu-item" href="http://localhost:4000/about">About</a>
+
+  <a class="nav-menu-item" href="http://localhost:4000/search">Search</a>
+
+
+          </nav>
+        </header>
+      </div>
+    </div>
+
+    <div id="main" role="main" class="container">
+      <article class="post">
+  <h1>Angular Signals: using fromObservable and toObservable – best practices</h1>
+
+  <div class="entry">
+    <p>Signals in Angular first appeared in Angular 16 as a <strong>Developer Preview</strong>. They provide fine‑grained reactivity based on dependency tracking, simplifying state handling in components compared to manually weaving RxJS streams + async pipe everywhere. In later versions (17, 18) the interop helpers (package <code class="language-plaintext highlighter-rouge">@angular/core/rxjs-interop</code>) matured. Always verify current docs because API status can evolve.</p>
+
+<!--more-->
+
+<h2 id="what-do-signals-give-you">What do Signals give you?</h2>
+
+<ul>
+  <li>Deterministic dependency recalculation – only the parts that depend on changed sources update.</li>
+  <li>A simpler mental model than deeply nested RxJS chains scattered across files.</li>
+  <li>Cleaner integration with Change Detection (often fewer manual <code class="language-plaintext highlighter-rouge">async</code> pipes / <code class="language-plaintext highlighter-rouge">subscribe</code>).</li>
+</ul>
+
+<h2 id="bridges-between-rxjs-and-signals">Bridges between RxJS and Signals</h2>
+
+<p>The package <code class="language-plaintext highlighter-rouge">@angular/core/rxjs-interop</code> offers:</p>
+
+<ul>
+  <li><code class="language-plaintext highlighter-rouge">toSignal(observable, options?)</code> – converts an Observable into a signal.</li>
+  <li><code class="language-plaintext highlighter-rouge">toObservable(signal)</code> – converts a signal into an Observable (when you must plug into existing RxJS pipelines / libraries).</li>
+  <li><code class="language-plaintext highlighter-rouge">fromObservable(observable, options?)</code> – an alternative, declarative name to create a signal from an Observable (emphasizes source intent).</li>
+</ul>
+
+<h2 id="a-common-antipattern">A common anti‑pattern</h2>
+
+<p>You create a signal from an Observable, then immediately convert it back to an Observable just to keep chaining RxJS operators.</p>
+
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">import</span> <span class="p">{</span> <span class="nx">Component</span><span class="p">,</span> <span class="nx">computed</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/core</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">HttpClient</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/common/http</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">map</span><span class="p">,</span> <span class="nx">switchMap</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">rxjs/operators</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">toSignal</span><span class="p">,</span> <span class="nx">toObservable</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/core/rxjs-interop</span><span class="dl">'</span><span class="p">;</span>
+
+<span class="p">@</span><span class="nd">Component</span><span class="p">({</span>
+  <span class="na">selector</span><span class="p">:</span> <span class="dl">'</span><span class="s1">app-users</span><span class="dl">'</span><span class="p">,</span>
+  <span class="na">template</span><span class="p">:</span> <span class="s2">`
+    &lt;ul&gt;
+      &lt;li *ngFor="let u of filteredUsers()"&gt;&lt;/li&gt;
+    &lt;/ul&gt;
+  `</span>
+<span class="p">})</span>
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">UsersComponent</span> <span class="p">{</span>
+  <span class="c1">// (ANTI-PATTERN) RxJS -&gt; signal first</span>
+  <span class="k">private</span> <span class="nx">users$</span> <span class="o">=</span> <span class="k">this</span><span class="p">.</span><span class="nx">http</span><span class="p">.</span><span class="kd">get</span><span class="o">&lt;</span><span class="kr">any</span><span class="p">[]</span><span class="o">&gt;</span><span class="p">(</span><span class="dl">'</span><span class="s1">/api/users</span><span class="dl">'</span><span class="p">).</span><span class="nf">pipe</span><span class="p">(</span>
+    <span class="nf">map</span><span class="p">(</span><span class="nx">list</span> <span class="o">=&gt;</span> <span class="nx">list</span><span class="p">.</span><span class="nf">filter</span><span class="p">(</span><span class="nx">u</span> <span class="o">=&gt;</span> <span class="o">!!</span><span class="nx">u</span><span class="p">.</span><span class="nx">active</span><span class="p">))</span>
+  <span class="p">);</span>
+
+  <span class="nx">users</span> <span class="o">=</span> <span class="nf">toSignal</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">users$</span><span class="p">,</span> <span class="p">{</span> <span class="na">initialValue</span><span class="p">:</span> <span class="p">[]</span> <span class="p">});</span>
+
+  <span class="c1">// (ANTI-PATTERN) Convert back to Observable only to keep using RxJS operators</span>
+  <span class="nx">extra$</span> <span class="o">=</span> <span class="nf">toObservable</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">users</span><span class="p">).</span><span class="nf">pipe</span><span class="p">(</span>
+    <span class="nf">switchMap</span><span class="p">(</span><span class="nx">list</span> <span class="o">=&gt;</span> <span class="k">this</span><span class="p">.</span><span class="nx">http</span><span class="p">.</span><span class="nf">get</span><span class="p">(</span><span class="s2">`/api/details?count=</span><span class="p">${</span><span class="nx">list</span><span class="p">.</span><span class="nx">length</span><span class="p">}</span><span class="s2">`</span><span class="p">))</span>
+  <span class="p">);</span>
+
+  <span class="c1">// ... more pipes / subscriptions – paradigm hopping</span>
+  <span class="nf">constructor</span><span class="p">(</span><span class="k">private</span> <span class="nx">http</span><span class="p">:</span> <span class="nx">HttpClient</span><span class="p">)</span> <span class="p">{}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+
+<p>Problems:</p>
+<ul>
+  <li>You bounce Observable -&gt; Signal -&gt; Observable.</li>
+  <li>Harder to trace data flow.</li>
+  <li>You lose the clarity of simple <code class="language-plaintext highlighter-rouge">computed</code> dependencies.</li>
+</ul>
+
+<h2 id="better-approach-use-fromobservable-once-then-build-dependencies-with-computed">Better approach: use <code class="language-plaintext highlighter-rouge">fromObservable</code> once, then build dependencies with <code class="language-plaintext highlighter-rouge">computed</code></h2>
+
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">import</span> <span class="p">{</span> <span class="nx">Component</span><span class="p">,</span> <span class="nx">computed</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/core</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">HttpClient</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/common/http</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">map</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">rxjs/operators</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">fromObservable</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/core/rxjs-interop</span><span class="dl">'</span><span class="p">;</span>
+
+<span class="kr">interface</span> <span class="nx">User</span> <span class="p">{</span>
+  <span class="nl">id</span><span class="p">:</span> <span class="kr">number</span><span class="p">;</span>
+  <span class="nl">name</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="nl">active</span><span class="p">:</span> <span class="nx">boolean</span><span class="p">;</span>
+  <span class="nl">score</span><span class="p">:</span> <span class="kr">number</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="p">@</span><span class="nd">Component</span><span class="p">({</span>
+  <span class="na">selector</span><span class="p">:</span> <span class="dl">'</span><span class="s1">app-users</span><span class="dl">'</span><span class="p">,</span>
+  <span class="na">template</span><span class="p">:</span> <span class="s2">`
+    &lt;h3&gt;Active users ()&lt;/h3&gt;
+    &lt;ul&gt;
+      &lt;li *ngFor="let u of sortedActive()"&gt; – &lt;/li&gt;
+    &lt;/ul&gt;
+    &lt;p&gt;Average score: &lt;/p&gt;
+  `</span>
+<span class="p">})</span>
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">UsersComponent</span> <span class="p">{</span>
+  <span class="c1">// Single entry point Observable -&gt; Signal</span>
+  <span class="k">private</span> <span class="nx">usersRaw</span> <span class="o">=</span> <span class="nf">fromObservable</span><span class="p">(</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">http</span><span class="p">.</span><span class="kd">get</span><span class="o">&lt;</span><span class="nx">User</span><span class="p">[]</span><span class="o">&gt;</span><span class="p">(</span><span class="dl">'</span><span class="s1">/api/users</span><span class="dl">'</span><span class="p">).</span><span class="nf">pipe</span><span class="p">(</span>
+      <span class="c1">// light shaping still fine in RxJS if it clarifies intent</span>
+      <span class="nf">map</span><span class="p">(</span><span class="nx">list</span> <span class="o">=&gt;</span> <span class="nx">list</span><span class="p">.</span><span class="nf">map</span><span class="p">(</span><span class="nx">u</span> <span class="o">=&gt;</span> <span class="p">({</span> <span class="p">...</span><span class="nx">u</span><span class="p">,</span> <span class="na">score</span><span class="p">:</span> <span class="nx">u</span><span class="p">.</span><span class="nx">score</span> <span class="o">??</span> <span class="mi">0</span> <span class="p">})))</span>
+    <span class="p">),</span>
+    <span class="p">{</span> <span class="na">initialValue</span><span class="p">:</span> <span class="p">[]</span> <span class="kd">as </span><span class="nx">User</span><span class="p">[]</span> <span class="p">}</span>
+  <span class="p">);</span>
+
+  <span class="c1">// Dependent signals via computed – clean &amp; declarative</span>
+  <span class="nx">activeUsers</span> <span class="o">=</span> <span class="nf">computed</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="k">this</span><span class="p">.</span><span class="nf">usersRaw</span><span class="p">().</span><span class="nf">filter</span><span class="p">(</span><span class="nx">u</span> <span class="o">=&gt;</span> <span class="nx">u</span><span class="p">.</span><span class="nx">active</span><span class="p">));</span>
+
+  <span class="nx">sortedActive</span> <span class="o">=</span> <span class="nf">computed</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="p">[...</span><span class="k">this</span><span class="p">.</span><span class="nf">activeUsers</span><span class="p">()].</span><span class="nf">sort</span><span class="p">((</span><span class="nx">a</span><span class="p">,</span> <span class="nx">b</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">b</span><span class="p">.</span><span class="nx">score</span> <span class="o">-</span> <span class="nx">a</span><span class="p">.</span><span class="nx">score</span><span class="p">));</span>
+
+  <span class="nx">activeCount</span> <span class="o">=</span> <span class="nf">computed</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="k">this</span><span class="p">.</span><span class="nf">activeUsers</span><span class="p">().</span><span class="nx">length</span><span class="p">);</span>
+
+  <span class="nx">averageScore</span> <span class="o">=</span> <span class="nf">computed</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="p">{</span>
+    <span class="kd">const</span> <span class="nx">list</span> <span class="o">=</span> <span class="k">this</span><span class="p">.</span><span class="nf">activeUsers</span><span class="p">();</span>
+    <span class="k">if </span><span class="p">(</span><span class="o">!</span><span class="nx">list</span><span class="p">.</span><span class="nx">length</span><span class="p">)</span> <span class="k">return</span> <span class="mi">0</span><span class="p">;</span>
+    <span class="k">return</span> <span class="nb">Math</span><span class="p">.</span><span class="nf">round</span><span class="p">(</span><span class="nx">list</span><span class="p">.</span><span class="nf">reduce</span><span class="p">((</span><span class="nx">acc</span><span class="p">,</span> <span class="nx">u</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">acc</span> <span class="o">+</span> <span class="nx">u</span><span class="p">.</span><span class="nx">score</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">/</span> <span class="nx">list</span><span class="p">.</span><span class="nx">length</span><span class="p">);</span>
+  <span class="p">});</span>
+
+  <span class="nf">constructor</span><span class="p">(</span><span class="k">private</span> <span class="nx">http</span><span class="p">:</span> <span class="nx">HttpClient</span><span class="p">)</span> <span class="p">{}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+
+<p>Benefits:</p>
+<ul>
+  <li>One-time conversion from RxJS into Signals world.</li>
+  <li>Reactive derivations (counts, sorting, aggregations) are concise and cheap to maintain.</li>
+  <li>Easy debugging – inspect signal dependency graph.</li>
+</ul>
+
+<h2 id="when-does-toobservable-still-make-sense">When does <code class="language-plaintext highlighter-rouge">toObservable</code> still make sense?</h2>
+
+<ul>
+  <li>A component/service must expose an API as an Observable (legacy consumers, third‑party libs).</li>
+  <li>You need heavy RxJS operator logic (timers, multicast specifics) that would be awkward or verbose in chained <code class="language-plaintext highlighter-rouge">computed</code> signals. Then: Signal source -&gt; <code class="language-plaintext highlighter-rouge">toObservable(signal)</code> -&gt; short RxJS pipeline -&gt; optionally <code class="language-plaintext highlighter-rouge">fromObservable</code> back if the result is long‑lived in Signals.</li>
+</ul>
+
+<h2 id="minimal-migration-pattern-from-an-existing-stream">Minimal migration pattern from an existing stream</h2>
+
+<p>Old:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nx">items$</span> <span class="o">=</span> <span class="k">this</span><span class="p">.</span><span class="nx">http</span><span class="p">.</span><span class="kd">get</span><span class="o">&lt;</span><span class="nx">Item</span><span class="p">[]</span><span class="o">&gt;</span><span class="p">(</span><span class="dl">'</span><span class="s1">/api/items</span><span class="dl">'</span><span class="p">).</span><span class="nf">pipe</span><span class="p">(</span>
+  <span class="nf">map</span><span class="p">(</span><span class="nx">xs</span> <span class="o">=&gt;</span> <span class="nx">xs</span><span class="p">.</span><span class="nf">filter</span><span class="p">(</span><span class="nx">x</span> <span class="o">=&gt;</span> <span class="nx">x</span><span class="p">.</span><span class="nx">enabled</span><span class="p">)),</span>
+  <span class="nf">shareReplay</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+<span class="p">);</span>
+</code></pre></div></div>
+<p>Migration:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nx">items</span> <span class="o">=</span> <span class="nf">fromObservable</span><span class="p">(</span>
+  <span class="k">this</span><span class="p">.</span><span class="nx">http</span><span class="p">.</span><span class="kd">get</span><span class="o">&lt;</span><span class="nx">Item</span><span class="p">[]</span><span class="o">&gt;</span><span class="p">(</span><span class="dl">'</span><span class="s1">/api/items</span><span class="dl">'</span><span class="p">),</span>
+  <span class="p">{</span> <span class="na">initialValue</span><span class="p">:</span> <span class="p">[]</span> <span class="kd">as </span><span class="nx">Item</span><span class="p">[]</span> <span class="p">}</span>
+<span class="p">);</span>
+<span class="nx">filtered</span> <span class="o">=</span> <span class="nf">computed</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="nf">items</span><span class="p">().</span><span class="nf">filter</span><span class="p">(</span><span class="nx">x</span> <span class="o">=&gt;</span> <span class="nx">x</span><span class="p">.</span><span class="nx">enabled</span><span class="p">));</span>
+</code></pre></div></div>
+<p>If you need a side effect:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">import</span> <span class="p">{</span> <span class="nx">effect</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/core</span><span class="dl">'</span><span class="p">;</span>
+
+<span class="nx">logEffect</span> <span class="o">=</span> <span class="nf">effect</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="p">{</span>
+  <span class="nx">console</span><span class="p">.</span><span class="nf">log</span><span class="p">(</span><span class="dl">'</span><span class="s1">Current count:</span><span class="dl">'</span><span class="p">,</span> <span class="k">this</span><span class="p">.</span><span class="nf">filtered</span><span class="p">().</span><span class="nx">length</span><span class="p">);</span>
+<span class="p">});</span>
+</code></pre></div></div>
+
+<h2 id="best-practices">Best practices</h2>
+
+<ol>
+  <li>Convert only once (Observable -&gt; Signal) as close to the data source as possible.</li>
+  <li>Prefer <code class="language-plaintext highlighter-rouge">computed</code> over re-entering RxJS for simple synchronous derivations.</li>
+  <li>Treat <code class="language-plaintext highlighter-rouge">toObservable</code> as an escape hatch, not a default step.</li>
+  <li>Unit test signals by invoking them and checking values – no subscription boilerplate.</li>
+  <li>Avoid burying business logic in long RxJS chains when a few small <code class="language-plaintext highlighter-rouge">computed</code> signals are clearer.</li>
+</ol>
+
+<h2 id="summary">Summary</h2>
+
+<p><code class="language-plaintext highlighter-rouge">fromObservable</code> and <code class="language-plaintext highlighter-rouge">toObservable</code> are interop bridges, not the goal. Use <code class="language-plaintext highlighter-rouge">fromObservable</code> to bring async sources into Signals, then layer transformations via <code class="language-plaintext highlighter-rouge">computed</code>. Reserve <code class="language-plaintext highlighter-rouge">toObservable</code> for moments you truly must rejoin the RxJS ecosystem.</p>
+
+    <hr>
+  </div>
+
+  <div class="date">
+    <i class="fa fa-calendar fa-fw" aria-hidden="true"></i>&nbsp;Date:<span style="color: #333333; font-weight: normal;">&nbsp;July 24, 2025</span>
+  </div>
+
+  <div class="post-categories">
+    <i class="fa fa-tags fa-fw" aria-hidden="true"></i>&nbsp;Tags:&nbsp;
+      
+      
+      <a class="categories-button"<a href="/categories/#angular">angular</a>
+      
+      
+      <a class="categories-button"<a href="/categories/#signals">signals</a>
+      
+      
+  </div>
+
+  <div class="related-posts">
+    <div class="related-posts">
+  <i class="fa fa-list-alt fa-fw" aria-hidden="true"></i>&nbsp;<span class="related-posts-heading">Related Posts:</span><br>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
+  
+
+  
+  
+
+  
+
+  
+
+  
+  
+
+  
+  
+    
+  
+  
+
+  
+  
+
+  
+
+  
+
+  
+  
+
+  
+  
+
+  
+  
+
+  
+
+  
+
+  
+  
+
+
+
+
+  
+    <div class="related-posts-post">
+  <a href="/angular/architecture/2025/07/26/angular-smart-dumb-components/">
+    Angular: Smart vs Dumb Components – designing for reusability
+  </a>
+</div>
+
+
+    
+  
+
+  
+
+  
+    <div class="related-posts-post">
+  <a href="/angular/rxjs/architecture/2025/03/01/angular-reactive-state-rxjs-scan/">
+    Reactive State in Angular with RxJS: the scan + operations pattern
+  </a>
+</div>
+
+
+    
+  
+
+  
+
+
+
+
+
+
+  
+
+  
+    
+    
+  
+    
+    
+  
+    
+    
+  
+    
+    
+  
+    
+    
+  
+
+
+
+
+  
+    
+    
+      
+    
+    
+      
+    
+    
+      
+    
+    
+    
+
+    
+    <div class="related-posts-post">
+  <a href="/javascript/rxjs/architecture/2025/02/12/angular-custom-observable-implementation/">
+    How to implement your own Observable (mini Rx) in TypeScript
+  </a>
+</div>
+
+
+  
+
+
+</div>
+
+  </div>
+
+  <div class="post-nav">
+    <div class="post-nav">
+  <p>
+    
+    <span class="post-nav-label">Previous:</span><br>
+    <a href="/angular/rxjs/architecture/2025/03/01/angular-reactive-state-rxjs-scan/">&#9194;&nbsp;Reactive State in Angular with RxJS: the scan + operations pattern</a>
+    
+  </p>
+  <p>
+    
+    <span class="post-nav-label">Next:</span><br>
+    <a href="/angular/architecture/2025/07/26/angular-smart-dumb-components/">Angular: Smart vs Dumb Components – designing for reusability&nbsp;&#9193;</a>
+    
+  </p>
+</div>
+
+  </div>
+
+</article>
+
+    </div>
+
+    <div class="wrapper-footer">
+      <div class="container">
+        <footer class="footer"><div class="social-icons"><a class="social-icon" href="https://github.com/cwianek"><i class="fa fa-github-square fa-2x" title="GitHub"></i></a></div><div class="copyright">
+            
+            <p>&copy; 2025 Dev Notes. Powered by <a href="https://jekyllrb.com" rel="nofollow">Jekyll</a> &amp; <a href="https://github.com/forever-jekyll/forever-jekyll" rel="nofollow">Forever Jekyll</a>.</p>
+            
+          </div>
+        </footer>
+      </div>
+    </div>
+
+    <script defer src="https://cdn.plyr.io/3.7.8/plyr.js"></script>
+    <script>
+      const player = new Plyr("#player", { noCookie: true, rel: 0, showinfo: 0, iv_load_policy: 3, modestbranding: 1, playsinline: 1 , enablejsapi: 1, autoplay: 0, focused: true, global: false });
+      window.player = player;
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/gh/mcstudios/glightbox/dist/js/glightbox.min.js"></script>
+    <script type="text/javascript">
+      const lightbox = GLightbox({
+          touchNavigation: true,
+          loop: true,
+          autoplayVideos: true
+      });
+    </script>
+
+    <script defer src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <script>mermaid.initialize({startOnLoad:true});</script>
+
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js" integrity="sha384-cpW21h6RZv/phavutF+AuVYrr+dA8xD9zs6FwLpaCct6O9ctzYFfFr4dgmgccOTx" crossorigin="anonymous"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" integrity="sha384-+VBxd3r6XgURycqtZ117nYw44OOcIax56Z4dCRWbxyPt0Koah1uHoK0o4+/RRE05" crossorigin="anonymous"
+            onload="renderMathInElement(document.body,{
+                    delimiters: [
+                    { left: '$$',  right: '$$',  display: true  },
+                    { left: '$',   right: '$',   display: false },
+                    { left: '\\[', right: '\\]', display: true  },
+                    { left: '\\(', right: '\\)', display: false }
+                    ]});">
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/darkmode-js@1.5.7/lib/darkmode-js.min.js"></script>
+    <script>
+      function addDarkmodeWidget() {
+        new Darkmode().showWidget();
+        window.addEventListener('load', addDarkmodeWidget);
+      }
+      const options = {
+        label: '🌓',
+      }
+      const darkmode = new Darkmode(options);
+            darkmode.showWidget();
+    </script>
+
+  </body>
+</html>
